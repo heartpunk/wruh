@@ -4,7 +4,8 @@ py_test(
     name = "python_tests",
     srcs = glob(["test_*.py"]) + ["pytest_main.py"],
     main = "pytest_main.py",
-    data = [
+    data = glob(["fixtures/apache-httpd-2.4.69/*"]) + [
+        "//:ci_test_inputs",
         "//:pytest.ini",
         "//tests/fixtures/open-transfers:fixture_data",
         "//tests/fixtures/open-transfers:entry.c",
