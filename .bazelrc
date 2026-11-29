@@ -23,3 +23,16 @@ common --repo_env=IFRL_ANGR_ENVIRONMENT
 common --repo_env=WRUH_AYXG_SOURCE
 common --repo_env=WRUH_EQUANIMITY_SOURCE
 common --repo_env=WRUH_ASPECTLIB_PATH
+
+# Optional BuildBuddy execution. scripts/bazelw supplies the published image digest.
+build:buildbuddy --bes_results_url=https://app.buildbuddy.io/invocation/
+build:buildbuddy --bes_backend=grpcs://remote.buildbuddy.io
+build:buildbuddy --remote_cache=grpcs://remote.buildbuddy.io
+build:buildbuddy --remote_executor=grpcs://remote.buildbuddy.io
+build:buildbuddy --remote_local_fallback=false
+build:buildbuddy --spawn_strategy=remote
+build:buildbuddy --build_python_zip=false
+build:buildbuddy --remote_download_outputs=toplevel
+build:buildbuddy --remote_timeout=20m
+build:buildbuddy --jobs=80
+build:buildbuddy --noannounce_rc

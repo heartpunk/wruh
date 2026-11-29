@@ -1,8 +1,8 @@
 """Analysis-time settings and local fresh-extraction actions."""
 
 def _integer_setting_impl(ctx):
-    if ctx.build_setting_value <= 0:
-        fail("extraction settings must be positive")
+    if ctx.build_setting_value < ctx.attr.minimum:
+        fail("extraction setting must be at least %d" % ctx.attr.minimum)
     return [Setting(value = ctx.build_setting_value)]
 
 Setting = provider(fields = ["value"])
@@ -10,11 +10,13 @@ Setting = provider(fields = ["value"])
 integer_setting = rule(
     implementation = _integer_setting_impl,
     build_setting = config.int(flag = True),
+    attrs = {"minimum": attr.int(default = 1)},
 )
 
 def _settings_impl(ctx):
+    scope = ctx.attr.scope_bytes[Setting].value
     ctx.actions.write(ctx.outputs.out, json.encode({
-        "scope_bytes": ctx.attr.scope_bytes[Setting].value,
+        "scope_bytes": scope if scope else None,
         "window_bytes": ctx.attr.window_bytes[Setting].value,
     }))
 

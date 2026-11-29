@@ -9,6 +9,7 @@ SHARD_SCHEMA = "wruh-fresh-shard-v1"
 
 
 def merge(metadata, shards):
+    expected_ids = set(metadata["expected_occurrence_ids"])
     occurrences = {}
     edges = {}
     common = None
@@ -35,8 +36,15 @@ def merge(metadata, shards):
             edges[key] = edge
     if common is None:
         raise ValueError("no extraction shards")
+    if occurrences.keys() != expected_ids:
+        missing = sorted(expected_ids - occurrences.keys())
+        unexpected = sorted(occurrences.keys() - expected_ids)
+        raise ValueError(
+            f"shards differ from catalog: {len(missing)} missing {missing[:5]}, "
+            f"{len(unexpected)} unexpected {unexpected[:5]}"
+        )
     return {
-        **metadata,
+        **{key: value for key, value in metadata.items() if key != "expected_occurrence_ids"},
         "schema": BUNDLE_SCHEMA,
         "extraction": {
             **common,
@@ -72,7 +80,14 @@ def main():
     args = parser.parse_args()
     metadata = json.loads(args.metadata.read_text())
     shards = (loads(path.read_text()) for path in args.shards)
-    args.output.write_text(encode(merge(metadata, shards)))
+    bundle = merge(metadata, shards)
+    args.output.write_text(encode(bundle))
+    extraction = bundle["extraction"]
+    print(f"Verified all {len(extraction['occurrences'])} catalog occurrences "
+          f"({len(extraction['local_edges'])} local edges), "
+          f"{bundle['inventory']['decoded']} total decoded, "
+          f"{len(bundle['inventory']['unresolved'])} unresolved intervals, "
+          f"{len(bundle['inventory']['unexamined'])} unexamined intervals.")
 
 
 if __name__ == "__main__":

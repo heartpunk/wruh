@@ -6,8 +6,19 @@ scratch=$(mktemp -d "$PWD/.wruh-lua-catalog.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 
 lua=$(nix build --no-link --no-write-lock-file --print-out-paths .#stockLua)/lua.elf
-scripts/bazelw build //extractor:lua_settings "$@"
+settings=()
+execution=()
+for arg in "$@"; do
+  case "$arg" in
+    --//extractor:lua_scope_bytes=*|--//extractor:lua_window_bytes=*) settings+=("$arg");;
+    *) execution+=("$arg");;
+  esac
+done
+
+# Catalog settings and decode run locally, even with a remote default in ~/.bazelrc.
+scripts/bazelw build //extractor:lua_settings \
+  --remote_executor= --remote_cache= --bes_backend= "${settings[@]}"
 python3 -m extractor.shard_selector \
   --artifact "$lua" --settings bazel-bin/extractor/lua-settings.json \
   --catalog "$scratch/catalog"
-scripts/bazelw build --override_repository="wruh_lua_catalog=$scratch/catalog" //lua:bundle
+scripts/bazelw build --override_repository="wruh_lua_catalog=$scratch/catalog" //lua:bundle "${execution[@]}"

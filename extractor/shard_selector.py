@@ -86,6 +86,7 @@ def prepare_catalog(args):
     (directory / "jobs.bzl").write_text("SELECTORS = " + json.dumps(selectors, indent=4) + "\n")
     (directory / "metadata.json").write_text(json.dumps({
         "image_sha256": digest, "loaded_image": session.image.loaded_image, "inventory": report,
+        "expected_occurrence_ids": sorted(address for address, _ in records),
     }, sort_keys=True) + "\n")
     (directory / "lua.elf").write_bytes(args.artifact.read_bytes())
     (directory / "BUILD.bazel").write_text(

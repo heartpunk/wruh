@@ -37,3 +37,38 @@ The script prepares the catalog before Bazel analyzes the extraction graph.
 Each extraction action reads the ELF and its own selector. The merge action
 reads the resulting AYXG shards and the catalog's single loaded-image
 snapshot and global decode report.
+
+### BuildBuddy worker image
+
+The **Publish BuildBuddy worker image** workflow runs on changes to the
+locked image recipe and can be dispatched manually. It publishes the
+Nix-built worker to GHCR with short-lived workflow credentials.
+Same-repository PRs get a PR-number and commit tag. Fork PRs do not publish.
+The workflow summary records the immutable digest. It does not run Lua.
+
+To run the full stock Lua regression on demand from x86_64 NixOS, set
+`WRUH_BUILDBUDDY_IMAGE` to that GHCR digest, and configure your BuildBuddy
+headers in your Bazel user configuration:
+
+```sh
+nix develop --command scripts/extract-lua \
+  --config=buildbuddy --//extractor:lua_scope_bytes=0 \
+  --//extractor:lua_window_bytes=2048
+```
+
+This uses up to 80 concurrent Bazel jobs and has no local fallback. The merge
+checks that the output contains precisely the cataloged occurrences.
+“Full” means every site the whole-image decoder returns. The output still
+reports unresolved and unexamined intervals separately.
+
+For a local worker-image check on x86_64 NixOS before publishing:
+
+```sh
+archive=$(nix build --no-link --print-out-paths .#buildbuddyWorkerImage)
+podman load -i "$archive"
+podman run --rm --network=none --entrypoint /bin/bash wruh-buildbuddy-worker:runtime -c 'python3 -c "import angr, z3"'
+```
+
+This recipe does not need a registry login or a BuildBuddy account. The
+worker image contains the flake's Python and native library closure, not
+the application or the Lua artifact; Bazel supplies those action inputs.
