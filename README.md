@@ -27,16 +27,30 @@ CFG recovery is not a focus of this project. We don’t have a new approach to c
 ### Local Bazel extraction for stock Lua
 
 On x86_64 NixOS, run `nix develop --command scripts/extract-lua` to produce
-`bazel-bin/lua/lua.ayxg`. The stock Lua input is pinned independently of the
+`bazel-bin/lua/lua.car`. The stock Lua input is pinned independently of the
 Equanimity backend. The defaults extract instruction starts from the first
 1,024 bytes of the executable span in 256-byte object-relative windows.
 Override them with `--//extractor:lua_scope_bytes=2048` and
 `--//extractor:lua_window_bytes=512` after `scripts/extract-lua`.
 
 The script prepares the catalog before Bazel analyzes the extraction graph.
-Each extraction action reads the ELF and its own selector. The merge action
-reads the resulting AYXG shards and the catalog's single loaded-image
-snapshot and global decode report.
+Each extraction action reads the ELF and its own selector and writes a
+standalone CARv1 archive with one shard. The catalog separately packages its
+loaded image and decode report. The merge checks each shard's cataloged range,
+site count and exact ordered-site digest, checks the CAR root against the
+producer manifest, then bulk-copies the original CAR sections. It does not
+decode expressions or recompute payload hashes.
+
+The merged CARv1 file can be imported using standard IPLD tools, for example
+`ipfs dag import bazel-bin/lua/lua.car`. Its DAG-CBOR root has schema
+`wruh-fresh-bundle-car-v1`, with a `metadata` link and an address-ordered
+`shards` list of links. Follow `/ipfs/<root-cid>/shards/0/payload` with
+`ipfs dag resolve`; pass the resolved CID to `ipfs cat` to get a standard
+UnixFS file containing the original shard AYXG JSON. Each shard root holds
+its object-relative range and coverage counts. Similarly,
+`/ipfs/<root-cid>/metadata/payload` resolves to the loaded-image and decode
+metadata file. References to expression nodes are local to each shard.
+Serial Python and Lean extraction still write AYXG JSON, not CAR.
 
 ### BuildBuddy worker image
 

@@ -42,7 +42,7 @@ def _shard_impl(ctx):
     ctx.actions.run(
         executable = ctx.attr._extractor[DefaultInfo].files_to_run,
         inputs = [ctx.file.image, ctx.file.selector],
-        outputs = [ctx.outputs.out],
+        outputs = [ctx.outputs.out, ctx.outputs.manifest],
         arguments = [
             "--artifact",
             ctx.file.image.path,
@@ -50,6 +50,8 @@ def _shard_impl(ctx):
             ctx.file.selector.path,
             "--output",
             ctx.outputs.out.path,
+            "--shard-manifest",
+            ctx.outputs.manifest.path,
         ],
         env = {
             "GHOT_LIBSTDCXX_RLOCATION": runtime[3:],
@@ -64,6 +66,7 @@ extract_shard = rule(
     attrs = {
         "image": attr.label(allow_single_file = True, mandatory = True),
         "out": attr.output(mandatory = True),
+        "manifest": attr.output(mandatory = True),
         "selector": attr.label(allow_single_file = True, mandatory = True),
         "_extractor": attr.label(default = "//extractor:fresh_extract", executable = True, cfg = "exec"),
         "_libstdcxx": attr.label(default = "@nix_native_deps//:libstdcxx", allow_single_file = True, cfg = "exec"),
@@ -74,12 +77,15 @@ def _merge_impl(ctx):
     if not ctx.files.shards:
         fail("No Lua extraction jobs. Run scripts/extract-lua to prepare the catalog.")
     args = ctx.actions.args()
+    args.add("merge")
+    args.add(ctx.file.catalog)
     args.add(ctx.file.metadata)
+    args.add(ctx.file.metadata_manifest)
     args.add(ctx.outputs.out)
     args.add_all(ctx.files.shards)
     ctx.actions.run(
         executable = ctx.attr._merge[DefaultInfo].files_to_run,
-        inputs = [ctx.file.metadata] + ctx.files.shards,
+        inputs = [ctx.file.catalog, ctx.file.metadata, ctx.file.metadata_manifest] + ctx.files.shards,
         outputs = [ctx.outputs.out],
         arguments = [args],
         env = {"PATH": _python_path(ctx)},
@@ -90,6 +96,8 @@ merge_shards = rule(
     implementation = _merge_impl,
     toolchains = [_PYTHON_TOOLCHAIN],
     attrs = {
+        "catalog": attr.label(allow_single_file = True, mandatory = True),
+        "metadata_manifest": attr.label(allow_single_file = True, mandatory = True),
         "metadata": attr.label(allow_single_file = True, mandatory = True),
         "out": attr.output(mandatory = True),
         "shards": attr.label_list(allow_files = True),
@@ -100,7 +108,9 @@ merge_shards = rule(
 def _empty_catalog_impl(ctx):
     ctx.file("jobs.bzl", "SELECTORS = []\n")
     ctx.file("metadata.json", "{}\n")
-    ctx.file("BUILD.bazel", 'exports_files(["jobs.bzl", "metadata.json"], visibility = ["//visibility:public"])\n')
+    ctx.file("metadata.part.json", "{}\n")
+    ctx.file("metadata.car", "")
+    ctx.file("BUILD.bazel", 'exports_files(["jobs.bzl", "metadata.json", "metadata.part.json", "metadata.car"], visibility = ["//visibility:public"])\n')
 
 catalog_repository = repository_rule(implementation = _empty_catalog_impl)
 
@@ -112,13 +122,16 @@ def lua_bundle(selectors):
             name = name,
             selector = "@wruh_lua_catalog//:" + selector,
             image = "@wruh_lua_catalog//:lua.elf",
-            out = name + ".ayxg",
+            out = name + ".car",
+            manifest = name + ".part.json",
         )
         shards.append(":" + name)
     merge_shards(
         name = "bundle",
-        metadata = "@wruh_lua_catalog//:metadata.json",
+        catalog = "@wruh_lua_catalog//:metadata.json",
+        metadata = "@wruh_lua_catalog//:metadata.car",
+        metadata_manifest = "@wruh_lua_catalog//:metadata.part.json",
         shards = shards,
-        out = "lua.ayxg",
+        out = "lua.car",
         tags = ["manual"],
     )
