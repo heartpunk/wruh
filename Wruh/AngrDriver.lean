@@ -148,13 +148,19 @@ private def addRoot {Γ : Ctx} (expression : TypedExpr Γ) : RootWriter Γ Json 
   modify fun roots => roots.push expression
   pure <| Json.mkObj [("$expr", toJson index)]
 
-private def updateJson {Γ : Ctx} : (Δ : Ctx) → StateUpdate Γ Δ →
+private def updateJson {Γ : Ctx} (index : Nat) : (Δ : Ctx) → StateUpdate Γ Δ →
     RootWriter Γ (List Json)
   | [], .nil => pure []
   | declaration :: rest, .cons value tail => do
-      let expression ← addRoot (.mk declaration.sort value)
-      let remaining ← updateJson rest tail
-      pure <| Json.mkObj [("name", toJson declaration.name), ("value", expression)] :: remaining
+      let identity := match value with
+        | .var witness => varIndex witness == index
+        | _ => false
+      if identity then
+        updateJson (index + 1) rest tail
+      else
+        let expression ← addRoot (.mk declaration.sort value)
+        let remaining ← updateJson (index + 1) rest tail
+        pure <| Json.mkObj [("name", toJson declaration.name), ("value", expression)] :: remaining
 
 private def edgeJson {Γ : Ctx} (address : Nat)
     (transformer : Wruh.FreshTransform.Transformer Γ (Metadata Γ)) :
@@ -162,7 +168,7 @@ private def edgeJson {Γ : Ctx} (address : Nat)
   let step := transformer.step
   let metadata := transformer.metadata
   let guard ← addRoot (.mk .bool step.guard)
-  let assignments ← updateJson Γ step.update
+  let assignments ← updateJson 0 Γ step.update
   let mirroredPc ← addRoot (.mk (.bv 64) metadata.target)
   let target := match metadata.kind with
     | .fault _ => Json.mkObj [("kind", toJson "error")]
@@ -197,7 +203,7 @@ def extractionJson {Γ : Ctx} (declarations architecture : Json)
       ⟨⟨successor.step.guard, successor.step.update⟩, metadata⟩
     edges := edges.push (← edgeJson site.address transformer)
   pure <| Json.mkObj ([
-    ("schema", toJson "wruh-fresh-instructions-v1"),
+    ("schema", toJson "wruh-fresh-instructions-v2"),
     ("declarations", declarations),
     ("occurrences", toJson occurrences),
     ("local_edges", toJson edges),
