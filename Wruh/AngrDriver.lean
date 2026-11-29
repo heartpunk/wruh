@@ -188,7 +188,7 @@ private def edgeJson {Γ : Ctx} (address : Nat)
 /-- The actual WRUH extractor constructs the guarded complete-state edges. -/
 def extractionJson {Γ : Ctx} (declarations architecture : Json)
     (occurrences : List Json)
-    (sites : List (Site Γ)) : RootWriter Γ Json := do
+    (sites : List (Site Γ)) (unmodeled : Array Json) : RootWriter Γ Json := do
   let tagged := freshSuccessors Γ sites
   let mut edges := #[]
   for successor in tagged do
@@ -196,12 +196,13 @@ def extractionJson {Γ : Ctx} (declarations architecture : Json)
     let transformer : Wruh.FreshTransform.Transformer Γ (Metadata Γ) :=
       ⟨⟨successor.step.guard, successor.step.update⟩, metadata⟩
     edges := edges.push (← edgeJson site.address transformer)
-  pure <| Json.mkObj [
+  pure <| Json.mkObj ([
     ("schema", toJson "wruh-fresh-instructions-v1"),
     ("declarations", declarations),
     ("occurrences", toJson occurrences),
     ("local_edges", toJson edges),
-    ("architecture", architecture)]
+    ("architecture", architecture)] ++
+    if unmodeled.isEmpty then [] else [("unmodeled", toJson unmodeled)])
 
 /-- Package all Lean-authored edges in AYXG's existing shared-DAG envelope. -/
 def bundleJson {Γ : Ctx} (inventory : Json) (extraction : Json)

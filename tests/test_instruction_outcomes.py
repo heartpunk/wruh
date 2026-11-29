@@ -23,6 +23,18 @@ from extractor.fresh import FreshInstructions, extract_linear, linear_site_recor
 
 
 class InstructionOutcomesTest(unittest.TestCase):
+    def test_unsupported_instruction_does_not_stop_extraction(self):
+        raw = bytes.fromhex("90d9f890")
+        with tempfile.TemporaryDirectory() as directory:
+            session = code_session(directory, raw)
+            records = linear_site_records(code_inventory(session, len(raw)), chunk_size=1, seed=0)
+            extracted = extract_linear(session, records)
+        result = FreshInstructions.from_data(json.loads(extracted.canonical_json()))
+        self.assertEqual([site.id.value for site in result.unmodeled], [PC + 1])
+        self.assertIn("Iop_PRemF64", result.unmodeled[0].reason)
+        self.assertEqual([site.id.value for site in result.occurrences], [PC, PC + 1, PC + 3])
+        self.assertEqual({edge.source for edge in result.local_edges}, {PC, PC + 3})
+
     def solver_result(self, solver):
         result = solver.check()
         if result == z3.unknown:

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ayxg.expr import Declaration, TypedExpr
-from equanimity import StepResult
+from equanimity import StepResult, UnsupportedInstructionError
 
 from extractor.architecture import ArchitectureLayout
 from extractor.artifact import (
@@ -63,20 +63,33 @@ def _local_edges(
 
 
 @dataclass(frozen=True)
+class UnmodeledSite:
+    id: StaticOccurrenceId
+    reason: str
+
+    def to_data(self) -> dict[str, Any]:
+        return {"static_occurrence_id": self.id.value, "reason": self.reason}
+
+
+@dataclass(frozen=True)
 class FreshInstructions:
     declarations: tuple[Declaration, ...]
     occurrences: tuple[Occurrence, ...]
     local_edges: tuple[LocalEdge, ...]
     architecture: ArchitectureLayout
+    unmodeled: tuple[UnmodeledSite, ...] = ()
 
     schema = "wruh-fresh-instructions-v1"
 
     def to_data(self) -> dict[str, Any]:
-        return {"schema": self.schema,
+        result = {"schema": self.schema,
                 "declarations": [item.to_data() for item in self.declarations],
                 "occurrences": [item.to_data() for item in self.occurrences],
                 "local_edges": [item.to_data() for item in self.local_edges],
                 "architecture": self.architecture.to_data()}
+        if self.unmodeled:
+            result["unmodeled"] = [item.to_data() for item in self.unmodeled]
+        return result
 
     @classmethod
     def from_data(cls, value: dict[str, Any]) -> FreshInstructions:
@@ -85,7 +98,9 @@ class FreshInstructions:
         return cls(tuple(Declaration.from_data(item) for item in value["declarations"]),
                    tuple(Occurrence.from_data(item) for item in value["occurrences"]),
                    tuple(LocalEdge.from_data(item) for item in value["local_edges"]),
-                   ArchitectureLayout.from_data(value["architecture"]))
+                   ArchitectureLayout.from_data(value["architecture"]),
+                   tuple(UnmodeledSite(StaticOccurrenceId(item["static_occurrence_id"]), item["reason"])
+                         for item in value.get("unmodeled", ())))
 
     def canonical_json(self) -> bytes:
         return json.dumps(self.to_data(), ensure_ascii=False, allow_nan=False,
@@ -116,8 +131,18 @@ def extract_linear(session: Session, records: tuple[tuple[int, Occurrence], ...]
     """Step each selected site from a fresh symbolic state."""
     declarations = session.image.declarations
     edges = []
+    unmodeled = []
     for address, occurrence in records:
-        edges.extend(_local_edges(declarations, occurrence.id, session.step(address)))
+        try:
+            family = session.step(address)
+        except UnsupportedInstructionError as exc:
+            unmodeled.append(UnmodeledSite(occurrence.id, str(exc)))
+        else:
+            edges.extend(_local_edges(declarations, occurrence.id, family))
     edges.sort(key=lambda edge: (edge.id.occurrence.value, edge.id.outcome.value))
     occurrences = tuple(sorted((occurrence for _, occurrence in records), key=lambda item: item.id.value))
-    return FreshInstructions(declarations, occurrences, tuple(edges), ArchitectureLayout.from_data(session.image.architecture))
+    unmodeled.sort(key=lambda site: site.id.value)
+    return FreshInstructions(
+        declarations, occurrences, tuple(edges),
+        ArchitectureLayout.from_data(session.image.architecture), tuple(unmodeled),
+    )

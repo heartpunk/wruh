@@ -12,6 +12,7 @@ def merge(metadata, shards):
     expected_ids = set(metadata["expected_occurrence_ids"])
     occurrences = {}
     edges = {}
+    unmodeled = {}
     common = None
     for shard in shards:
         if shard["schema"] != SHARD_SCHEMA or shard["image_sha256"] != metadata["image_sha256"]:
@@ -28,11 +29,18 @@ def merge(metadata, shards):
                 raise ValueError(f"duplicate occurrence: {identity}")
             occurrences[identity] = occurrence
             local_ids.add(identity)
+        for site in extraction.get("unmodeled", ()):
+            identity = site["static_occurrence_id"]
+            if identity not in local_ids or identity in unmodeled:
+                raise ValueError(f"orphan or duplicate unmodeled site: {identity}")
+            unmodeled[identity] = site
         for edge in extraction["local_edges"]:
             identity = edge["edge_id"]
             key = (identity["static_occurrence_id"], identity["outcome_id"])
             if key[0] not in local_ids or key in edges:
                 raise ValueError(f"orphan or duplicate local edge: {key}")
+            if key[0] in unmodeled:
+                raise ValueError(f"unmodeled site also has a local edge: {key[0]}")
             edges[key] = edge
     if common is None:
         raise ValueError("no extraction shards")
@@ -50,6 +58,7 @@ def merge(metadata, shards):
             **common,
             "occurrences": [occurrences[key] for key in sorted(occurrences)],
             "local_edges": [edges[key] for key in sorted(edges)],
+            **({"unmodeled": [unmodeled[key] for key in sorted(unmodeled)]} if unmodeled else {}),
         },
     }
 
@@ -84,7 +93,8 @@ def main():
     args.output.write_text(encode(bundle))
     extraction = bundle["extraction"]
     print(f"Verified all {len(extraction['occurrences'])} catalog occurrences "
-          f"({len(extraction['local_edges'])} local edges), "
+          f"({len(extraction['local_edges'])} local edges, "
+          f"{len(extraction.get('unmodeled', ()))} unmodeled), "
           f"{bundle['inventory']['decoded']} total decoded, "
           f"{len(bundle['inventory']['unresolved'])} unresolved intervals, "
           f"{len(bundle['inventory']['unexamined'])} unexamined intervals.")
