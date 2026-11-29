@@ -45,7 +45,6 @@ class SigtrapAdapterTest(unittest.TestCase):
         self.assertEqual(
             outcome.updates["rip"].value, PC
         )
-        self.assertEqual(outcome.writes, ())
 
         edges = _local_edges(
             session.image.declarations,

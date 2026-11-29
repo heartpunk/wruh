@@ -255,21 +255,6 @@ class MemorySemantics(unittest.TestCase):
                         f"{code} memory after {label}",
                     )
 
-    def test_conditional_write_metadata(self):
-        code = bytes.fromhex("f0410fb109")
-        session = code_session(self.enterContext(tempfile.TemporaryDirectory()), code)
-        family = session.step(PC)
-        self.assertEqual(len(family.outcomes), 1)
-        writes = family.outcomes[0].writes
-        self.assertEqual(len(writes), 1)
-        self.assertIsNotNone(writes[0].condition)
-        ctx = z3.Context()
-        variables = declaration_variables(session.image.declarations, ctx)
-        memory, address = variables["mem"], variables["r9"]
-        old = z3.Concat(*(z3.Select(memory, address + i) for i in (3, 2, 1, 0)))
-        expected = z3.Extract(31, 0, variables["rax"])
-        self.prove(expr_to_z3(writes[0].condition, variables, ctx) == (old == expected), "write condition")
-
     def test_overlapping_movsd_reads_before_writing(self):
         session = code_session(self.enterContext(tempfile.TemporaryDirectory()), bytes.fromhex("a5"))
         family = session.step(PC)

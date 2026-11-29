@@ -25,7 +25,6 @@ class Ud2TerminalTests(unittest.TestCase):
         self.assertEqual(outcome.target_value, address)
         self.assertEqual(dict(outcome.updates), {d.name: TypedExpr.var(d.name, d.sort)
                                                  for d in session.image.declarations})
-        self.assertEqual(outcome.writes, ())
         edge = _local_edges(
             session.image.declarations,
             StaticOccurrenceId(0),

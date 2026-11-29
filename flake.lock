@@ -52,17 +52,17 @@
     "equanimity": {
       "flake": false,
       "locked": {
-        "lastModified": 1795881088,
-        "narHash": "sha256-Ww8a9T5ki5SFJmNPj2X2qUnB9SJddCyQLvDQnurUWOk=",
+        "lastModified": 1795981982,
+        "narHash": "sha256-RSG3YEnNmWQTOPODAK0wDUsT68lIDi7LH2FGINbr/aI=",
         "owner": "heartpunk",
         "repo": "equanimity",
-        "rev": "7312d503f84514f2a5b3c04769ba3eddd9d86411",
+        "rev": "e48618c193963e46eae0b62cd97af856efb34480",
         "type": "github"
       },
       "original": {
         "owner": "heartpunk",
         "repo": "equanimity",
-        "rev": "7312d503f84514f2a5b3c04769ba3eddd9d86411",
+        "rev": "e48618c193963e46eae0b62cd97af856efb34480",
         "type": "github"
       }
     },
