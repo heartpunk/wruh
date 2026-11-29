@@ -29,7 +29,7 @@ def test_open_object_fixture(tmp_path, monkeypatch):
 
     monkeypatch.setattr("extractor.open_object_smoke.shutil.which", unexpected_compiler_lookup)
     root = Path(__file__).absolute().parents[1]
-    fixture = root / "corpus" / "open-transfers"
+    fixture = root / "tests" / "fixtures" / "open-transfers"
     main(["--fixture-directory", str(fixture / "fixture"),
           "--entry", str(fixture / "entry.c"),
           "--library", str(fixture / "library.c"),

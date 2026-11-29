@@ -1,5 +1,5 @@
 {
-  "sources": ["extractor", "corpus"],
+  "sources": ["extractor"],
   "pythonpath": ["."],
   "tests": [["-m", "pytest", "tests"]]
 }
