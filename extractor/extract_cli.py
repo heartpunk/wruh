@@ -30,7 +30,13 @@ def main() -> int:
 
     from extractor.fresh import extract_linear
     from extractor.linear_pipeline import prepare
-    from extractor.shard_bundle import BUNDLE_SCHEMA, SHARD_SCHEMA, describe_range, encode, write_shard
+    from extractor.shard_bundle import (
+        BUNDLE_SCHEMA,
+        SHARD_SCHEMA,
+        describe_range,
+        encode,
+        write_shard,
+    )
 
     if args.selector is not None:
         import hashlib

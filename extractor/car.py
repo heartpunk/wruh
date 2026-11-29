@@ -176,7 +176,7 @@ def read_part(path: Path, manifest: Path) -> Part:
         raise ValueError("CAR part manifest exceeds the control size limit")
     attributes = _json(manifest)
     if not isinstance(attributes, dict) or not isinstance(attributes.get("payload"), str):
-        raise ValueError("invalid CAR part manifest")
+        raise TypeError("invalid CAR part manifest")
     file_link = Link(bytes.fromhex(attributes.pop("payload")))
     length = attributes.pop("payload_bytes")
     size = attributes.pop("archive_bytes")
