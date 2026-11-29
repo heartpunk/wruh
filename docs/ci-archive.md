@@ -17,7 +17,7 @@ The CLI command is invoked as `uvx --from github-backup github-backup`. It captu
 - `ledger.sqlite3` tracks run cursors, object verification, artifact occurrences, and job-log retry state. `manifests/latest.json.gz` is regenerated after each capture batch.
 The Actions backstop stores its run IDs in a persistent SQLite queue and drains the queue across capped five-minute polls. It advances the hourly watermark when a sweep is queued, preventing a nonempty queue from forcing the same 24-hour rescan on every poll. Newly discovered or updated runs and retryable items remain higher priority than repair work.
 - The CLI's mutable working directory stays separate from the compressed archive tree. The compressed PR snapshots are imported into CAS after each CLI run. The bare Git clone is mirrored separately.
-- Docker image payloads, including `wruh-dev-linux-amd64`, are skipped while their metadata is recorded. Census artifacts remain intact, including the JSON-LD files and `function-artifacts.tar.gz`.
+- Docker image payloads, including `wruh-dev-linux-amd64`, are skipped while their metadata is recorded. Other artifacts remain intact.
 - GitHub's reported digest is checked against the verified CAS before any artifact payload request. Logs and artifacts that are not available yet remain retryable; expired objects and Docker skips are explicit records.
 - A configurable free-space floor prevents the local archive from consuming the last space on its filesystem. For the seven-day trial, watch `manifests/latest.json.gz` and both copies' available space.
 

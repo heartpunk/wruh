@@ -37,7 +37,8 @@ ordinary wildcard builds do not regenerate or replace reviewed test data.
 The existing qualified REAPI profile can also schedule this Linux target.
 
 For an intentional source/toolchain update, first commit the generator and
-sources, generate from that commit, then copy all three outputs here and
+sources, generate from that commit using
+`//tests/fixtures/open-transfers:generate_fixture`, then copy all three outputs here and
 update the manifest, generator commit above, and hashes in a subsequent commit.
 Run `nix develop --command pytest tests/test_semantic_smoke.py` and
 `nix develop --command bazel test //tests:python_tests` before review. The Bazel
