@@ -66,7 +66,8 @@ For a local worker-image check on x86_64 NixOS before publishing:
 ```sh
 archive=$(nix build --no-link --print-out-paths .#buildbuddyWorkerImage)
 podman load -i "$archive"
-podman run --rm --network=none --entrypoint /bin/bash wruh-buildbuddy-worker:runtime -c 'python3 -c "import angr, z3"'
+podman run --rm --network=none --user 0:0 --entrypoint /usr/bin/env \
+  wruh-buildbuddy-worker:runtime -i PATH=/bin:/usr/bin python3 -c 'import angr, pyvex, z3'
 ```
 
 This recipe does not need a registry login or a BuildBuddy account. The

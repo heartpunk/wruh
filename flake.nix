@@ -42,7 +42,14 @@
             name = "wruh-buildbuddy-worker";
             tag = "runtime";
             # Keep both absolute store paths used by the extraction actions.
-            contents = [ ifrl.packages.${system}.angr-python pkgs.stdenv.cc.cc.lib pkgs.bash pkgs.coreutils ];
+            contents = [
+              ifrl.packages.${system}.angr-python
+              pkgs.stdenv.cc.cc.lib
+              pkgs.bash
+              pkgs.coreutils
+              # The executor runs as UID 0 without USER or LOGNAME.
+              pkgs.dockerTools.fakeNss
+            ];
             extraCommands = ''
               mkdir -p usr/bin bin tmp
               chmod 1777 tmp

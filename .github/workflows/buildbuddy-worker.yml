@@ -43,6 +43,14 @@ jobs:
           name: wruh
           extraPullNames: ifrl,ayxg
           skipPush: true
+      - name: Validate image startup without host environment or network
+        run: |
+          set -euo pipefail
+          archive=$(nix build --no-link --no-write-lock-file --print-out-paths .#buildbuddyWorkerImage)
+          docker load --input "$archive"
+          docker run --rm --network=none --user 0:0 --entrypoint /usr/bin/env \
+            wruh-buildbuddy-worker:runtime -i PATH=/bin:/usr/bin python3 -c \
+            'import getpass; assert getpass.getuser() == "root"; import angr, pyvex, z3'
       - name: Publish the flake-built worker to GHCR
         env:
           GHCR_USERNAME: ${{ github.actor }}
