@@ -55,7 +55,13 @@
               Labels."org.opencontainers.image.source" = "https://github.com/heartpunk/wruh";
             };
           };
-          publishBuildbuddyWorker = pkgs.writeShellApplication {
+          publishBuildbuddyWorker = let
+            # Trust only the local archive produced by the package above.
+            policy = pkgs.writeText "wruh-worker-copy-policy.json" (builtins.toJSON {
+              default = [ { type = "reject"; } ];
+              transports.docker-archive."" = [ { type = "insecureAcceptAnything"; } ];
+            });
+          in pkgs.writeShellApplication {
             name = "publish-buildbuddy-worker";
             runtimeInputs = [ pkgs.coreutils pkgs.skopeo ];
             text = ''
@@ -83,7 +89,7 @@
                 printf '%s' "$GHCR_TOKEN" | skopeo login --username "$GHCR_USERNAME" --password-stdin ghcr.io >&2
                 unset GHCR_TOKEN
               fi
-              skopeo copy --format v2s2 --digestfile "$digest_file" \
+              skopeo --policy ${policy} copy --format v2s2 --digestfile "$digest_file" \
                 "docker-archive:$archive" "docker://$repository:$tag" >&2
               digest=$(cat "$digest_file")
               if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
