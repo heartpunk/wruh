@@ -3,7 +3,7 @@
 
   inputs = {
     equanimity = {
-      url = "github:heartpunk/equanimity/e48618c193963e46eae0b62cd97af856efb34480";
+      url = "github:heartpunk/equanimity/138b4ced0a0d444e85428c516874d6002c4fa797";
       flake = false;
     };
     ifrl.url = "github:heartpunk/ifrl/main";
