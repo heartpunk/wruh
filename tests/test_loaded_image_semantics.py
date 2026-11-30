@@ -119,7 +119,7 @@ class LoadedImageSemantics(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             binary, intervals, output = (root / name for name in ("mixed.so", "data.json", "lean.json"))
-            code = bytes.fromhex("90d9f890")  # NOP, FPREM, NOP
+            code = bytes.fromhex("90d9f590")  # NOP, FPREM1, NOP
             elf_fixture(binary, code=code)
             base = Session.load(binary).image.loaded_image["objects"][0]["mapped_base"]
             pc = base + 0x200
@@ -135,7 +135,7 @@ class LoadedImageSemantics(unittest.TestCase):
             self.assertEqual(sorted(site["static_occurrence_id"] for site in model["occurrences"]),
                              [pc, pc + 1, pc + 3])
             self.assertEqual([site["static_occurrence_id"] for site in model["unmodeled"]], [pc + 1])
-            self.assertIn("Iop_PRemF64", model["unmodeled"][0]["reason"])
+            self.assertIn("Iop_PRem1F64", model["unmodeled"][0]["reason"])
             self.assertEqual({edge["source"] for edge in model["local_edges"]}, {pc, pc + 3})
 
     def test_real_elf_unresolved_and_pending_extents(self):
