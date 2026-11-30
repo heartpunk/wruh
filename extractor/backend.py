@@ -18,7 +18,8 @@ class Session:
     @classmethod
     def load(cls, artifact: Path, objects: Path | None = None, digest: str | None = None) -> Session:
         engine = Equanimity()
-        return cls(engine, engine.load(LoadRequest(artifact, objects, digest)))
+        request = LoadRequest(artifact=artifact, objects=objects, sha256=digest)
+        return cls(engine, engine.load(request))
 
     def step(self, address: int) -> StepResult:
         return self.engine.step(self.image, address)

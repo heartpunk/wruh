@@ -185,7 +185,8 @@ class LoadedImageSemantics(unittest.TestCase):
                 "sha256": hashlib.sha256(library.read_bytes()).hexdigest(),
             }
             spec.write_text(json.dumps([record]))
-            image = Session.load(entry, spec).image.loaded_image
+            entry_digest = hashlib.sha256(entry.read_bytes()).hexdigest()
+            image = Session.load(entry, spec, entry_digest).image.loaded_image
             self.assertEqual(
                 {Path(o["path"]).resolve() for o in image["objects"]},
                 {entry.resolve(), library.resolve()},
@@ -198,6 +199,8 @@ class LoadedImageSemantics(unittest.TestCase):
                 ),
                 0x900000,
             )
+            with self.assertRaisesRegex(ValueError, "artifact hash mismatch"):
+                Session.load(entry, spec, "0" * 64)
             record["sha256"] = "0" * 64
             spec.write_text(json.dumps([record]))
             with self.assertRaisesRegex(ValueError, "object hash mismatch"):
