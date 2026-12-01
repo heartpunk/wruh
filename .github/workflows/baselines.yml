@@ -14,7 +14,10 @@ jobs:
     with:
       baseline-ref: main
       lean-check-imports: true
-      lean-import-modules: Wruh.Observation
+      lean-import-modules: >-
+        Wruh.Observation
+        Wruh.FreshExtraction
+        Wruh.FreshTransform
       python-nix-shell: '.'
       lean-nix-shell: '.'
       lean-check-lint: true

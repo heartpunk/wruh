@@ -1,4 +1,7 @@
-import Ayxg.LTS.QfAbv.SymbolicStep
+module
+
+public import Ayxg.LTS.QfAbv.SymbolicStep
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace Wruh.FreshExtraction
 
@@ -6,20 +9,20 @@ open Ayxg Ayxg.QfAbv Ayxg.LTS.QfAbv
 
 variable {P E : Type} {Γ : Ctx} [FPInterpretation]
 
-abbrev TaggedSuccessor (Edge : Type) (Γ : Ctx) :=
+public abbrev TaggedSuccessor (Edge : Type) (Γ : Ctx) :=
   SymbolicTransitionSystem.SymbolicSuccessor Edge Γ Γ
 
 /-- A whole-program symbolic executor paired with its independently specified
 source-indexed reference STS. The symbolic output keeps the source edge label
 and the complete composed QF_ABV step together. -/
-structure Adapter (Program Edge : Type) (Γ : Ctx) where
+public structure Adapter (Program Edge : Type) (Γ : Ctx) where
   reference : Program → SymbolicTransitionSystem Unit Γ Edge
   symex : Program → QFAbvAdapter Γ Γ → List (TaggedSuccessor Edge Γ)
 
 /-- Exact labelled symex law. For each particular label and complete target
 configuration, a returned successor with that label denotes exactly the
 reference transition. -/
-structure SymexLaws (A : Adapter P E Γ) : Prop where
+public structure SymexLaws (A : Adapter P E Γ) : Prop where
   soundComplete : ∀ (p : P) (input : QFAbvAdapter Γ Γ)
       (source : Config Unit Γ) (edge : E) (target : Config Unit Γ),
     (∃ successor ∈ A.symex p input,
@@ -32,14 +35,14 @@ structure SymexLaws (A : Adapter P E Γ) : Prop where
 /-- The extracted system keeps each symbolic successor, including its source
 edge label, as the transition label. Its endpoint states are complete AYXG
 configurations; the structural control component is `Unit`. -/
-def extract (A : Adapter P E Γ) (p : P) :
+@[expose] public def extract (A : Adapter P E Γ) (p : P) :
     SymbolicTransitionSystem Unit Γ (TaggedSuccessor E Γ) :=
   SymbolicTransitionSystem.ofSymbolicSuccessors
     (A.symex p (QFAbvAdapter.identity Γ))
 
 /-- The extracted LTS transition is exactly membership of the retained
 successor and denotation of its complete step. -/
-theorem extract_transition_iff (A : Adapter P E Γ) (p : P)
+public theorem extract_transition_iff (A : Adapter P E Γ) (p : P)
     (source target : Config Unit Γ) (successor : TaggedSuccessor E Γ) :
     (extract A p).toLTS.Tr source successor target ↔
       successor ∈ A.symex p (QFAbvAdapter.identity Γ) ∧
@@ -56,7 +59,7 @@ theorem extract_transition_iff (A : Adapter P E Γ) (p : P)
 
 /-- Every extracted transition preserves its exact source label in the
 reference semantics. -/
-theorem extract_transition_sound (A : Adapter P E Γ) (laws : SymexLaws A)
+public theorem extract_transition_sound (A : Adapter P E Γ) (laws : SymexLaws A)
     (p : P) (source target : Config Unit Γ) (successor : TaggedSuccessor E Γ)
     (transition : (extract A p).toLTS.Tr source successor target) :
     (A.reference p).toLTS.Tr source successor.edge target := by
@@ -68,7 +71,7 @@ theorem extract_transition_sound (A : Adapter P E Γ) (laws : SymexLaws A)
 
 /-- Every reference transition is extracted with the identical edge label and
 complete endpoint configurations. -/
-theorem extract_transition_complete (A : Adapter P E Γ)
+public theorem extract_transition_complete (A : Adapter P E Γ)
     (laws : SymexLaws A) (p : P) (source target : Config Unit Γ)
     (edge : E) (transition : (A.reference p).toLTS.Tr source edge target) :
     ∃ successor, (extract A p).toLTS.Tr source successor target ∧
@@ -84,17 +87,17 @@ theorem extract_transition_complete (A : Adapter P E Γ)
 /-- Control is observed from the symbolic environment. For an ISA this view
 contains the program counter and exception/error state; for another machine it
 can expose that machine's own control-relevant state. -/
-structure StateControl (ProgramCounter ErrorState : Type) where
+public structure StateControl (ProgramCounter ErrorState : Type) where
   pc : ProgramCounter
   errors : ErrorState
 
-structure ControlView (Γ : Ctx) (ProgramCounter ErrorState : Type) where
+public structure ControlView (Γ : Ctx) (ProgramCounter ErrorState : Type) where
   decode : Env Γ → StateControl ProgramCounter ErrorState
 
 /-- Decode the PC and error state from typed fields inside the environment.
 Both observations are expressions over `Γ`; neither becomes structural STS
 control. -/
-def ControlView.ofBvFields {Γ : Ctx} {pcWidth errorWidth : Nat}
+@[expose] public def ControlView.ofBvFields {Γ : Ctx} {pcWidth errorWidth : Nat}
     (pc : Expr Γ (.bv pcWidth)) (errors : Expr Γ (.bv errorWidth)) :
     ControlView Γ (BitVec pcWidth) (BitVec errorWidth) where
   decode env := {
@@ -103,18 +106,18 @@ def ControlView.ofBvFields {Γ : Ctx} {pcWidth errorWidth : Nat}
   }
 
 /-- A fault event retains a source-state predicate as symbolic provenance. -/
-structure FaultEvent (Γ : Ctx) (FaultKind : Type) where
+public structure FaultEvent (Γ : Ctx) (FaultKind : Type) where
   kind : FaultKind
   trigger : Expr Γ .bool
 
-inductive OutcomeKind (Γ : Ctx) (FaultKind : Type) where
+public inductive OutcomeKind (Γ : Ctx) (FaultKind : Type) where
   | ordinary
   | fault (event : FaultEvent Γ FaultKind)
   | recovery (event : FaultEvent Γ FaultKind)
 
 /-- The state-facing fields of one retained transition label. Other provenance
 can remain in the edge value without being interpreted by this view. -/
-structure OutcomeView (Edge : Type) (Γ : Ctx) (ProgramCounter FaultKind : Type) where
+public structure OutcomeView (Edge : Type) (Γ : Ctx) (ProgramCounter FaultKind : Type) where
   site : Edge → ProgramCounter
   target : Edge → Env Γ → ProgramCounter
   targetValue : Edge → Option ProgramCounter
@@ -124,7 +127,7 @@ structure OutcomeView (Edge : Type) (Γ : Ctx) (ProgramCounter FaultKind : Type)
 source PC, its symbolic and optional concrete targets are the successor PC,
 its typed fault/recovery trigger holds at the source, and its kind accounts
 for the error-state change. -/
-def OutcomeControlAgrees {Edge : Type} {Γ : Ctx}
+@[expose] public def OutcomeControlAgrees {Edge : Type} {Γ : Ctx}
     {ProgramCounter FaultKind ErrorState : Type}
     (control : ControlView Γ ProgramCounter ErrorState)
     (outcome : OutcomeView Edge Γ ProgramCounter FaultKind)
@@ -145,7 +148,7 @@ def OutcomeControlAgrees {Edge : Type} {Γ : Ctx}
 
 /-- The idealized reference driver promises that every labeled transition
 respects the control/error interpretation of its retained outcome data. -/
-structure OutcomeLaws (A : Adapter P E Γ)
+public structure OutcomeLaws (A : Adapter P E Γ)
     {ProgramCounter FaultKind ErrorState : Type}
     (control : ControlView Γ ProgramCounter ErrorState)
     (outcome : OutcomeView E Γ ProgramCounter FaultKind)
@@ -156,7 +159,7 @@ structure OutcomeLaws (A : Adapter P E Γ)
 
 /-- The extraction transports the reference model's explicit PC and error
 state contract onto every extracted edge. -/
-theorem extract_outcome_agrees (A : Adapter P E Γ) (laws : SymexLaws A)
+public theorem extract_outcome_agrees (A : Adapter P E Γ) (laws : SymexLaws A)
     {ProgramCounter FaultKind ErrorState : Type}
     (control : ControlView Γ ProgramCounter ErrorState)
     (outcome : OutcomeView E Γ ProgramCounter FaultKind)
@@ -171,7 +174,7 @@ theorem extract_outcome_agrees (A : Adapter P E Γ) (laws : SymexLaws A)
 
 /-- Label-sensitive bisimulation permits different label representations, but
 requires an explicit relation between the labels on each matched step. -/
-def IsLabelledBisimulation {S LeftLabel RightLabel : Type}
+@[expose] public def IsLabelledBisimulation {S LeftLabel RightLabel : Type}
     (left : LTS S LeftLabel) (right : LTS S RightLabel)
     (labelsMatch : LeftLabel → RightLabel → Prop)
     (related : S → S → Prop) : Prop :=
@@ -185,7 +188,7 @@ def IsLabelledBisimulation {S LeftLabel RightLabel : Type}
 
 /-- The extraction and source semantics are bisimilar on complete states, with
 each extracted label matched to its exact original edge label. -/
-theorem extract_bisimulation (A : Adapter P E Γ) (laws : SymexLaws A)
+public theorem extract_bisimulation (A : Adapter P E Γ) (laws : SymexLaws A)
     (p : P) :
     IsLabelledBisimulation (extract A p).toLTS (A.reference p).toLTS
       (fun successor edge => successor.edge = edge) Eq := by
@@ -203,7 +206,7 @@ theorem extract_bisimulation (A : Adapter P E Γ) (laws : SymexLaws A)
 
 /-- The full labeled result pairs bisimulation with the state interpretation
 of each edge's program counter and typed outcome. -/
-theorem extract_bisimulation_and_outcomes (A : Adapter P E Γ)
+public theorem extract_bisimulation_and_outcomes (A : Adapter P E Γ)
     (laws : SymexLaws A)
     {ProgramCounter FaultKind ErrorState : Type}
     (control : ControlView Γ ProgramCounter ErrorState)
