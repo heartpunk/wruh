@@ -1,0 +1,6 @@
+{
+  "challenge_module": "Wruh.FreshExtraction",
+  "solution_module": "Wruh.FreshExtraction",
+  "theorem_names": ["Wruh.FreshExtraction.extract_bisimulation"],
+  "permitted_axioms": ["propext", "Classical.choice", "Quot.sound"]
+}
