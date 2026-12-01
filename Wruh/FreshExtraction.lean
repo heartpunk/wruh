@@ -52,8 +52,7 @@ theorem extract_transition_iff (A : Adapter P E Γ) (p : P)
       cases targetControl
       simp [extract, SymbolicTransitionSystem.ofSymbolicSuccessors,
         SymbolicTransitionSystem.toLTS, SymbolicEdgeSemantics.denotes,
-        SymbolicEdgeSemantics.nextConfig, SymbolicLabel.denotes,
-        QFAbvAdapter.denotes]
+        SymbolicEdgeSemantics.nextConfig, QFAbvAdapter.denotes]
 
 /-- Every extracted transition preserves its exact source label in the
 reference semantics. -/

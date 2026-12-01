@@ -15,3 +15,4 @@ jobs:
       baseline-ref: main
       python-nix-shell: '.'
       lean-nix-shell: '.'
+      lean-check-lint: true

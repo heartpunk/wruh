@@ -63,11 +63,13 @@ theorem fresh_identity {Γ : Ctx} {Metadata : Type}
   intro input _ _
   rw [hbefore, StateUpdate.eval_identity]
 
+omit [FPInterpretation] in
 /-- No terminal/fault/target metadata is rewritten or discarded. -/
 theorem metadata_preserved {Γ : Ctx} {Metadata : Type}
     (sourceGuard : Expr Γ .bool) (outcome : ResolvedOutcome Γ Metadata) :
     (fromResolved sourceGuard outcome).metadata = outcome.metadata := rfl
 
+omit [FPInterpretation] in
 /-- The exact complete update is retained, including memory and control. -/
 theorem update_preserved {Γ : Ctx} {Metadata : Type}
     (sourceGuard : Expr Γ .bool) (outcome : ResolvedOutcome Γ Metadata) :
@@ -132,6 +134,7 @@ theorem transform_denotes_iff {Γ : Ctx} {Metadata : Type}
   exact (fromResolved_denotes_iff sourceGuard (resolve outcome) closedFresh source target).trans
     (resolve_observed_iff sourceGuard outcome source target)
 
+omit [FPInterpretation] in
 /-- Fault, target and provenance metadata survives the entire local pipeline. -/
 theorem transform_metadata_preserved {Γ : Ctx} {Metadata : Type}
     (sourceGuard : Expr Γ .bool) (outcome : Outcome Γ Metadata) :
