@@ -18,11 +18,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796106198,
-        "narHash": "sha256-7E3SoE+kpnvW4jZczG0wn248On3CvLkH1nrG8VV39Jg=",
+        "lastModified": 1796107684,
+        "narHash": "sha256-jyy2zbNc4qF/BNdyyltBLkAdve1KeH+NcBPdoNckePs=",
         "owner": "heartpunk",
         "repo": "ayxg",
-        "rev": "c44c5df9e78220457086c16afe042c9f0f89ed17",
+        "rev": "80a59acd2baa84e3bc21f090f29f45c090468cd8",
         "type": "github"
       },
       "original": {
