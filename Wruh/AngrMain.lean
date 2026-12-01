@@ -1,4 +1,5 @@
 import Wruh.AngrDriver
+import Lean.Data.Json.Parser
 
 /-! Lean owns the extraction loop; Python is a persistent angr worker. -/
 namespace Wruh.AngrMain

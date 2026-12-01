@@ -1,7 +1,7 @@
 import Wruh.FreshExtraction
 import Wruh.FreshTransform
 import Ayxg.QfAbv.JsonCodec
-import Lean
+import Lean.Data.Json.FromToJson.Basic
 
 /-! Executable, Lean-owned fresh extraction over observations supplied by angr. -/
 namespace Wruh.AngrDriver
