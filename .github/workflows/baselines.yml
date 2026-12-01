@@ -13,5 +13,7 @@ jobs:
     uses: heartpunk/ifrl/.github/workflows/suite-baselines.yml@main
     with:
       baseline-ref: main
+      lean-check-imports: true
+      lean-import-modules: Wruh.Observation
       python-nix-shell: '.'
       lean-nix-shell: '.'
