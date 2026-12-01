@@ -2,9 +2,9 @@
   description = "Wruh fresh handler extraction environment";
 
   inputs = {
-    ifrl.url = "github:heartpunk/ifrl/5cfc9560617ba75e5088e5cb67cecbbab20ad1ee";
+    ifrl.url = "github:heartpunk/ifrl/57aec6a76653d65a8ed8c3ef67a7551950e2fc01";
     ayxg = {
-      url = "github:heartpunk/ayxg/4ca2cf940f9ecb3bcb5a021fe8dfb2d9b80c2ede";
+      url = "github:heartpunk/ayxg/ccecc56afb2ab1a50325af8f1c20b80b5758d1dd";
       inputs.ifrl.follows = "ifrl";
     };
     nixpkgs.follows = "ifrl/nixpkgs";

@@ -5,7 +5,7 @@ package wruh
 
 -- Keep the Lake edge on the same immutable AYXG revision as flake.nix/flake.lock.
 require ayxg from git
-  "https://github.com/heartpunk/ayxg.git" @ "4ca2cf940f9ecb3bcb5a021fe8dfb2d9b80c2ede"
+  "https://github.com/heartpunk/ayxg.git" @ "ccecc56afb2ab1a50325af8f1c20b80b5758d1dd"
 
 lean_lib Wruh where
   globs := #[`Wruh.*]
