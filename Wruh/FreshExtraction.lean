@@ -1,6 +1,7 @@
 module
 
 public import Ayxg.LTS.QfAbv.SymbolicStep
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace Wruh.FreshExtraction
 
