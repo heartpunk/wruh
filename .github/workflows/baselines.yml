@@ -17,3 +17,4 @@ jobs:
       lean-import-modules: Wruh.Observation
       python-nix-shell: '.'
       lean-nix-shell: '.'
+      lean-check-lint: true
