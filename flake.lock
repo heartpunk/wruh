@@ -6,6 +6,11 @@
         "ifrl": [
           "ifrl"
         ],
+        "lean4-nix": [
+          "ayxg",
+          "ifrl",
+          "lean4-nix"
+        ],
         "nixpkgs": [
           "ayxg",
           "ifrl",
@@ -13,11 +18,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795975950,
-        "narHash": "sha256-eg4nLbZd1tHWf7iUfIpZAj/+x7ZM5/gOluIqc1ElJbg=",
+        "lastModified": 1796093750,
+        "narHash": "sha256-k+w5p+ICOC3R0CvTl16SUZXlgSwpKDdXJxEVJD970vg=",
         "owner": "heartpunk",
         "repo": "ayxg",
-        "rev": "c336c6852fa41de093fe82ded7b11067f28f28d2",
+        "rev": "e2c4f6f2fe76fde042dd514e5b8960cb027ed9ff",
         "type": "github"
       },
       "original": {
@@ -82,17 +87,17 @@
     "floatlib-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1790782245,
-        "narHash": "sha256-NNykGEact1Js3kKrPbO67mHvcIOlFvNJafSSQKW3exA=",
+        "lastModified": 1795809311,
+        "narHash": "sha256-+PTpyxcWIqLGCcvrQws7i/S7tRJe6+7ReARf9mduz9g=",
         "owner": "lean-dojo",
         "repo": "FloatLib",
-        "rev": "1e83f09ed8c41a953cf8f93d26c210778177b94a",
+        "rev": "7835e85cafd3cc9af7ebfe194fa36c51f5e7a97c",
         "type": "github"
       },
       "original": {
         "owner": "lean-dojo",
+        "ref": "main",
         "repo": "FloatLib",
-        "rev": "1e83f09ed8c41a953cf8f93d26c210778177b94a",
         "type": "github"
       }
     },
@@ -105,11 +110,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1795318535,
-        "narHash": "sha256-YwYt96i9If0aSazL4XScM3W1uLXT7SSPYvSacl/9GGc=",
+        "lastModified": 1796092384,
+        "narHash": "sha256-fQotmJT2kShXTz7ODXAcvcVwGbBv3dGHMXL4ZqG6BuE=",
         "owner": "heartpunk",
         "repo": "ifrl",
-        "rev": "828fb149432916f8830e6e2b45d06691ae16ceea",
+        "rev": "c1cea549de71e22eb6231361bd532ee004996ac3",
         "type": "github"
       },
       "original": {
@@ -128,11 +133,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1791835095,
-        "narHash": "sha256-exAyn2EJ0jeWTElQNsMzcTYK28EjR1cZwYFkEihp/KY=",
+        "lastModified": 1796092272,
+        "narHash": "sha256-OaXpQwzXxrHVA/GBsIfkHQar78hbty/8FtXvoOj6RSY=",
         "owner": "heartpunk",
         "repo": "lean4-nix",
-        "rev": "016ac348e901dc8d924c0d768a5ca9aee86e1763",
+        "rev": "71d7ab05cf5c7048ce8604c9958e60543f9f5f33",
         "type": "github"
       },
       "original": {
