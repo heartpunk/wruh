@@ -22,6 +22,18 @@
           {
             "context": "baselines / python / python",
             "integration_id": 15368
+          },
+          {
+            "context": "baselines / actions / actions",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks",
+            "integration_id": 15368
+          },
+          {
+            "context": "docker",
+            "integration_id": 15368
           }
         ]
       }
