@@ -104,6 +104,7 @@ class SigtrapAdapterTest(unittest.TestCase):
         segment = next(s for s in obj["segments"] if s["address"] <= address < s["address"] + s["size"])
         offset = address - segment["address"]
         start_code = bytes.fromhex(segment["bytes"])[offset:offset + start["size"]]
+        self.assertEqual(len(start_code), start["size"])
         decoded = inventory([Span(address, start_code, obj["sha256"], obj["mapped_base"])],
                             [], archinfo.ArchAMD64().capstone)
         self.assertFalse(decoded.unexamined or decoded.unresolved)

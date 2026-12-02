@@ -15,4 +15,4 @@ lean_lib Wruh where
 
 @[default_target]
 lean_exe «wruh-fresh» where
-  root := `Wruh.AngrMain
+  root := `Wruh.EquanimityMain

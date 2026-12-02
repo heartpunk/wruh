@@ -60,13 +60,14 @@ class LoadedImageSemantics(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("WRUH_LEAN_EXE"), "requires built Lean extractor")
     def test_main_entrypoints_publish_same_function_symbols(self):
         from ayxg.codec import loads
-        from extractor.fresh import extract_linear, linear_site_records
+        from ayxg.expr import TypedExpr
+        from extractor.fresh import FreshInstructions, extract_linear, linear_site_records
         from extractor.instruction_inventory import Interval
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             binary = root / "fixture.so"
-            elf_fixture(binary)
+            elf_fixture(binary, code=b"\xf4")
             session = Session.load(binary)
             obj = session.image.loaded_image["objects"][0]
             base = obj["mapped_base"]
@@ -97,6 +98,19 @@ class LoadedImageSemantics(unittest.TestCase):
             self.assertEqual(python_bundle["loaded_image"]["objects"][0]["function_symbols"],
                              [{"offset": 0x200, "size": 1, "names": ["fixture"]}])
             self.assertEqual(python_bundle["loaded_image"], lean_bundle["loaded_image"])
+
+            step = session.step(base + 0x200)
+            outcome, = step.outcomes
+            self.assertIsNotNone(outcome.fault_kind)
+            for driver, bundle in (("python", python_bundle), ("lean", lean_bundle)):
+                with self.subTest(driver=driver):
+                    edge, = FreshInstructions.from_data(bundle["extraction"]).local_edges
+                    self.assertEqual((edge.source, edge.id.outcome.value), (step.address, outcome.outcome_id))
+                    self.assertEqual(edge.summary.guard, TypedExpr.conjoin(step.source_guard, outcome.guard))
+                    self.assertEqual({a.name: a.value for a in edge.summary.simultaneous_update}, outcome.updates)
+                    self.assertEqual(edge.summary.target.kind, "error")
+                    self.assertEqual(edge.summary.mirrored_pc, outcome.target)
+                    self.assertEqual((edge.jumpkind, edge.fault_kind), (outcome.jumpkind, outcome.fault_kind))
 
     def test_real_elf_unresolved_and_pending_extents(self):
         with tempfile.TemporaryDirectory() as directory:

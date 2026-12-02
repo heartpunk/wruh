@@ -2,7 +2,7 @@ import Wruh.AngrDriver
 import Lean.Data.Json.Parser
 
 /-! Lean owns the extraction loop; Python is a persistent Equanimity worker. -/
-namespace Wruh.AngrMain
+namespace Wruh.EquanimityMain
 
 open Lean Ayxg.QfAbv Ayxg.QfAbv.JsonCodec Wruh.AngrDriver
 
@@ -92,8 +92,8 @@ private def run (args : List String) : IO Unit := do
   let document ← checked (bundleJson inventory extraction roots)
   IO.FS.writeFile (System.FilePath.mk outputPath) (document.compress ++ "\n")
 
-end Wruh.AngrMain
+end Wruh.EquanimityMain
 
 def main (args : List String) : IO UInt32 := do
-  Wruh.AngrMain.run args
+  Wruh.EquanimityMain.run args
   pure 0
