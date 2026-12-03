@@ -10,6 +10,8 @@ import argparse
 import json
 import sys
 
+from equanimity import UnsupportedInstructionError
+
 from extractor.backend import Session
 from extractor.extraction_args import add_arguments
 from extractor.linear_pipeline import prepare
@@ -35,7 +37,10 @@ def _inventory(args: argparse.Namespace):
 
 
 def _step(session: Session, address: int) -> dict:
-    return session.step(address).to_data()
+    try:
+        return session.step(address).to_data()
+    except UnsupportedInstructionError as exc:
+        return {"kind": "unmodeled", "address": address, "reason": str(exc)}
 
 
 def main() -> int:

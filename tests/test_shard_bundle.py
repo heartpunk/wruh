@@ -54,3 +54,21 @@ class ShardBundleTest(unittest.TestCase):
             merge(metadata, shards[:1])
         with self.assertRaisesRegex(ValueError, "1 unexpected"):
             merge(metadata, [shards[0], shard(30, 31)])
+
+    def test_unmodeled_is_distinct_from_a_missing_occurrence_or_an_edge(self):
+        extraction = {
+            "schema": "wruh-fresh-instructions-v1",
+            "declarations": [],
+            "architecture": {},
+            "occurrences": [{"static_occurrence_id": 10}],
+            "local_edges": [],
+            "unmodeled": [{"static_occurrence_id": 10, "reason": "unavailable"}],
+        }
+        metadata = {"image_sha256": "image", "expected_occurrence_ids": [10]}
+        shard = {"schema": SHARD_SCHEMA, "image_sha256": "image", "extraction": extraction}
+        self.assertEqual(merge(metadata, [shard])["extraction"], extraction)
+        extraction["local_edges"].append(
+            {"edge_id": {"static_occurrence_id": 10, "outcome_id": 0}},
+        )
+        with self.assertRaisesRegex(ValueError, "unmodeled site also has a local edge"):
+            merge(metadata, [shard])

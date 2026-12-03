@@ -112,6 +112,32 @@ class LoadedImageSemantics(unittest.TestCase):
                     self.assertEqual(edge.summary.mirrored_pc, outcome.target)
                     self.assertEqual((edge.jumpkind, edge.fault_kind), (outcome.jumpkind, outcome.fault_kind))
 
+    @unittest.skipUnless(os.environ.get("WRUH_LEAN_EXE"), "requires built Lean extractor")
+    def test_lean_entrypoint_keeps_unsupported_site(self):
+        from ayxg.codec import loads
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            binary, intervals, output = (root / name for name in ("mixed.so", "data.json", "lean.json"))
+            code = bytes.fromhex("90d9f590")  # NOP, FPREM1, NOP
+            elf_fixture(binary, code=code)
+            base = Session.load(binary).image.loaded_image["objects"][0]["mapped_base"]
+            pc = base + 0x200
+            intervals.write_text(json.dumps([
+                {"start": base, "end": pc},
+                {"start": pc + len(code), "end": base + 0x1000},
+            ]))
+            subprocess.run([
+                os.environ["WRUH_LEAN_EXE"], "--artifact", str(binary),
+                "--data-intervals", str(intervals), "--output", str(output),
+            ], env=dict(os.environ, WRUH_PYTHON=sys.executable), check=True)
+            model = loads(output.read_text())["extraction"]
+            self.assertEqual(sorted(site["static_occurrence_id"] for site in model["occurrences"]),
+                             [pc, pc + 1, pc + 3])
+            self.assertEqual([site["static_occurrence_id"] for site in model["unmodeled"]], [pc + 1])
+            self.assertIn("Iop_PRem1F64", model["unmodeled"][0]["reason"])
+            self.assertEqual({edge["source"] for edge in model["local_edges"]}, {pc, pc + 3})
+
     def test_real_elf_unresolved_and_pending_extents(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "relocations.so"

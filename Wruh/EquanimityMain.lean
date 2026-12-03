@@ -44,14 +44,24 @@ private def runSites (Γ : Ctx) (input output : IO.FS.Handle)
   let siteRecords ← arrayField inventory "sites"
   let mut sites : List (Site Γ) := []
   let mut occurrences : List Json := []
+  let mut unmodeled : Array (Nat × Json) := #[]
   for record in siteRecords do
     let address ← checked (natField record "address")
     let occurrence ← checked (field record "occurrence")
     let occurrenceId ← checked (natField occurrence "static_occurrence_id")
     let response ← request input output address
-    sites := (← checked (parseSite Γ address occurrenceId response)) :: sites
+    if (← stringField response "kind") == "unmodeled" then
+      let actualAddress ← checked (natField response "address")
+      if actualAddress != address then
+        throw (IO.userError "Equanimity response does not match requested site")
+      let reason ← stringField response "reason"
+      unmodeled := unmodeled.push (occurrenceId, Json.mkObj [
+        ("static_occurrence_id", toJson occurrenceId), ("reason", toJson reason)])
+    else
+      sites := (← checked (parseSite Γ address occurrenceId response)) :: sites
     occurrences := occurrence :: occurrences
-  pure <| (extractionJson declarations architecture occurrences.reverse sites.reverse).run roots
+  let gaps := (unmodeled.qsort (fun a b => a.1 < b.1)).map Prod.snd
+  pure <| (extractionJson declarations architecture occurrences.reverse sites.reverse gaps).run roots
 
 private def run (args : List String) : IO Unit := do
   let (outputPath, workerArgs) ← checked (splitArgs args none #[])
