@@ -202,6 +202,36 @@
   },
   "selectedYankedVersions": {},
   "moduleExtensions": {
+    "@@ayxg+//tools:native.bzl%native": {
+      "general": {
+        "bzlTransitiveDigest": "ZHg/4Ldd66pudPSg1YH9iNpxhxWOmSmecljfvkwcxlQ=",
+        "usagesDigest": "6IweB34X2+zWthAiq6DRT8zOKFwgVe4ntubXadkS1uY=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "ayxg_native": {
+            "repoRuleId": "@@ayxg+//tools:native.bzl%_repo",
+            "attributes": {}
+          }
+        }
+      }
+    },
+    "@@ifrl+//bazel/lean:repositories.bzl%lean_repositories": {
+      "general": {
+        "bzlTransitiveDigest": "D5yJyEY1UGzcNAJ1TXH01TiGD3NBZTd4e6DEq3rXxrA=",
+        "usagesDigest": "oVuXlicTltB2rwDJWn8OvKctLv9Vzyv51q9BcUhkly4=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "ifrl_lean_tools": {
+            "repoRuleId": "@@ifrl+//bazel/lean:repositories.bzl%_tools_repository",
+            "attributes": {}
+          },
+          "ifrl_lean_artifacts": {
+            "repoRuleId": "@@ifrl+//bazel/lean:repositories.bzl%_artifact_repository",
+            "attributes": {}
+          }
+        }
+      }
+    },
     "@@ifrl+//bazel/wruh/tools:nix_native_deps.bzl%nix_native_deps": {
       "general": {
         "bzlTransitiveDigest": "OWqoaAImfgMp5avYrs6F9yfNtnFkszDzWcXXZMs+XJs=",

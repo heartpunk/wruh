@@ -1,0 +1,33 @@
+# Module graph from RewindVM run 03f9e21a483fa8da.
+
+load("@ifrl//bazel/lean:defs.bzl", "lean_module")
+
+lean_module(
+    name = "FreshExtraction",
+    src = "FreshExtraction.lean",
+    module_name = "Wruh.FreshExtraction",
+    package_name = "wruh",
+    options = {"weak.linter.concreteInstances": False},
+    visibility = [
+        "//visibility:public",
+    ],
+    external = True,
+    deps = [
+        "@ayxg//Ayxg/LTS/QfAbv:SymbolicStep",
+        "@ayxg//Ayxg/LTS/QfAbv:SymbolicTransition",
+        "@ayxg//Ayxg/LTS/QfAbv:SymbolicTransitionSystem",
+        "@ayxg//Ayxg/QfAbv:Ast",
+        "@ayxg//Ayxg/QfAbv:Env",
+        "@ayxg//Ayxg/QfAbv:Eval",
+        "@ayxg//Ayxg/QfAbv:FPValue",
+        "@ayxg//Ayxg/QfAbv:FloatSMT",
+        "@ayxg//Ayxg/QfAbv:FpEval",
+        "@ayxg//Ayxg/QfAbv:FpTypes",
+        "@ayxg//Ayxg/QfAbv:Step",
+        "@ayxg//Ayxg/QfAbv:Subst",
+        "@ayxg//Ayxg/QfAbv:SymbolicLabel",
+        "@ayxg//Ayxg/QfAbv:Update",
+        "@ayxg//Ayxg:LTS",
+        "@ayxg//Ayxg:STS",
+    ],
+)

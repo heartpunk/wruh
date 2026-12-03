@@ -44,3 +44,10 @@ ayxg_python_repository = use_repo_rule(
     "ayxg_python_repository",
 )
 ayxg_python_repository(name = "wruh_ayxg")
+
+bazel_dep(name = "ayxg", version = "0.1.0")
+git_override(
+    module_name = "ayxg",
+    remote = "https://github.com/heartpunk/ayxg.git",
+    commit = "0af26bcccbaeb86d1b60367b489582f85ed77b59",
+)
