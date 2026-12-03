@@ -5,7 +5,6 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-
 PAGE_SIZE = 0x1000
 TEXT = 0x200
 DATA = 0x300
