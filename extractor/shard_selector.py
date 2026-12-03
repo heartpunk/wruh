@@ -10,10 +10,9 @@ from pathlib import Path
 SELECTOR_SCHEMA = "wruh-fresh-selector-v1"
 
 
-def read_selector(path, image, digest):
+def validate_selector(selector, image, digest):
     from extractor.artifact import DecodedInstructionEvidence, Occurrence
 
-    selector = json.loads(path.read_text())
     if set(selector) != {"schema", "image_sha256", "start", "end", "occurrences"}:
         raise ValueError("invalid selector fields")
     if selector["schema"] != SELECTOR_SCHEMA or selector["image_sha256"] != digest:
@@ -56,6 +55,7 @@ def read_selector(path, image, digest):
 
 def prepare_catalog(args):
     from extractor.linear_pipeline import prepare
+    from extractor.shard_bundle import describe_range, write_catalog
 
     settings = json.loads(args.settings.read_text())
     window = settings["window_bytes"]
@@ -75,22 +75,23 @@ def prepare_catalog(args):
     directory = args.catalog
     directory.mkdir()
     selectors = []
+    ranges = []
     for start, occurrences in sorted(jobs.items()):
         filename = f"window_{start:016x}.json"
         selectors.append(filename)
+        ranges.append(describe_range(start, start + window, occurrences))
         payload = {
             "schema": SELECTOR_SCHEMA, "image_sha256": digest, "start": start,
             "end": start + window, "occurrences": occurrences,
         }
         (directory / filename).write_text(json.dumps(payload, sort_keys=True) + "\n")
     (directory / "jobs.bzl").write_text("SELECTORS = " + json.dumps(selectors, indent=4) + "\n")
-    (directory / "metadata.json").write_text(json.dumps({
+    write_catalog(directory, {
         "image_sha256": digest, "loaded_image": session.image.loaded_image, "inventory": report,
-        "expected_occurrence_ids": sorted(address for address, _ in records),
-    }, sort_keys=True) + "\n")
+    }, ranges)
     (directory / "lua.elf").write_bytes(args.artifact.read_bytes())
     (directory / "BUILD.bazel").write_text(
-        'exports_files(glob(["*.json"]) + ["lua.elf", "jobs.bzl"], visibility = ["//visibility:public"])\n'
+        'exports_files(glob(["*.json"]) + ["lua.elf", "jobs.bzl", "metadata.car"], visibility = ["//visibility:public"])\n'
     )
     (directory / "MODULE.bazel").write_text('module(name = "wruh_lua_catalog")\n')
 

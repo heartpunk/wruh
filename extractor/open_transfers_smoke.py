@@ -19,7 +19,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import z3
-from ayxg.expr import TermSort, TypedExpr
+from ayxg.expr import ArtifactError, TermSort, TypedExpr
 from ayxg.z3 import declaration_variables, expr_to_z3
 
 from extractor.artifact import Target
@@ -211,8 +211,20 @@ def check_rejection_controls(function, fixture):
         item for item in summary.simultaneous_update if item.name != 'rbx'))
     missing_rbx = replace(missing_rbx, declarations=tuple(
         item for item in function.declarations if item.name != 'rbx'))
+    # Other edges still assign rbx, so this control has an invalid schema,
+    # unlike the semantic corruptions below.
+    try:
+        FreshInstructions.from_data(json.loads(missing_rbx.canonical_json()))
+    except ArtifactError as error:
+        if str(error) != (
+            'step_summary assignments and external outputs must cover every '
+            'declaration exactly once at its declared sort'
+        ):
+            raise
+    else:
+        raise AssertionError('reader accepted missing rbx and assignment')
+
     corruptions = {
-        'missing rbx and assignment': missing_rbx,
         'guard': changed_summary(guard=TypedExpr.equal(
             TypedExpr.var('rip', TermSort.bv(64)), TypedExpr.bv_lit(64, address + 1))),
         'memory': changed_assignment('mem', TypedExpr.var('mem', TermSort.array(64, 8))),
@@ -225,7 +237,7 @@ def check_rejection_controls(function, fixture):
         except AssertionError:
             continue
         raise AssertionError(f'oracle accepted corrupted {label}')
-    return list(corruptions)
+    return ['missing rbx and assignment', *corruptions]
 
 
 def main(argv=None):

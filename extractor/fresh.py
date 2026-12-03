@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ayxg.expr import Declaration, TypedExpr
@@ -80,12 +80,21 @@ class FreshInstructions:
     unmodeled: tuple[UnmodeledSite, ...] = ()
 
     schema = "wruh-fresh-instructions-v1"
+    sparse_schema = "wruh-fresh-instructions-v2"
 
-    def to_data(self) -> dict[str, Any]:
-        result = {"schema": self.schema,
+    def to_data(self, *, sparse: bool = False) -> dict[str, Any]:
+        # The v2 wire format gives omitted targets the input value. Neither
+        # in-memory algebra nor callers that request v1 see a partial update.
+        identity_slots = (
+            {d.name: (index, d.sort) for index, d in enumerate(self.declarations)}
+            if sparse else None
+        )
+        result = {"schema": self.sparse_schema if sparse else self.schema,
                 "declarations": [item.to_data() for item in self.declarations],
                 "occurrences": [item.to_data() for item in self.occurrences],
-                "local_edges": [item.to_data() for item in self.local_edges],
+                "local_edges": [
+                      item.to_data(identity_slots=identity_slots) for item in self.local_edges
+                  ],
                 "architecture": self.architecture.to_data()}
         if self.unmodeled:
             result["unmodeled"] = [item.to_data() for item in self.unmodeled]
@@ -93,11 +102,22 @@ class FreshInstructions:
 
     @classmethod
     def from_data(cls, value: dict[str, Any]) -> FreshInstructions:
-        if value.get("schema") != cls.schema:
+        schema = value.get("schema")
+        if schema not in (cls.schema, cls.sparse_schema):
             raise FreshExtractionError("unknown fresh instruction schema")
-        return cls(tuple(Declaration.from_data(item) for item in value["declarations"]),
+        declarations = tuple(Declaration.from_data(item) for item in value["declarations"])
+        edges = tuple(LocalEdge.from_data(item) for item in value["local_edges"])
+        if schema == cls.sparse_schema:
+            identities = {d.name: Assignment(d.name, TypedExpr.var(d.name, d.sort))
+                          for d in declarations}
+            edges = tuple(replace(edge, summary=edge.summary.restore_identities(
+                declarations, identities)) for edge in edges)
+        else:
+            for edge in edges:
+                edge.summary.validate(declarations)
+        return cls(declarations,
                    tuple(Occurrence.from_data(item) for item in value["occurrences"]),
-                   tuple(LocalEdge.from_data(item) for item in value["local_edges"]),
+                   edges,
                    ArchitectureLayout.from_data(value["architecture"]),
                    tuple(UnmodeledSite(StaticOccurrenceId(item["static_occurrence_id"]), item["reason"])
                          for item in value.get("unmodeled", ())))

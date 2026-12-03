@@ -13,10 +13,11 @@ from extractor.native_runtime import preload_libstdcxx
 
 preload_libstdcxx()
 import z3
-from ayxg.expr import TermSort, TypedExpr
+from ayxg.codec import dumps, loads
+from ayxg.expr import ArtifactError, TermSort, TypedExpr
 from ayxg.z3 import declaration_variables, expr_from_z3, expr_to_z3
 
-from extractor.artifact import Target
+from extractor.artifact import Assignment, ExternalEffect, HandlerBinding, Target
 from extractor.elf_fixture import PC, code_inventory, code_session
 from extractor.fresh import FreshInstructions, extract_linear, linear_site_records
 
@@ -34,6 +35,58 @@ class InstructionOutcomesTest(unittest.TestCase):
         self.assertIn("Iop_PRem1F64", result.unmodeled[0].reason)
         self.assertEqual([site.id.value for site in result.occurrences], [PC, PC + 1, PC + 3])
         self.assertEqual({edge.source for edge in result.local_edges}, {PC, PC + 3})
+
+    def test_sparse_wire_elides_identities_without_changing_transitions(self):
+        dense, _, _, _ = self.extract("b878563412c3", [0, 5])
+        wire = dense.to_data(sparse=True)
+        self.assertEqual(wire["schema"], "wruh-fresh-instructions-v2")
+        updates = wire["local_edges"][0]["summary"]["simultaneous_update"]
+        self.assertEqual([assignment["name"] for assignment in updates], ["rax", "rip"])
+        self.assertEqual(FreshInstructions.from_data(loads(dumps(wire))), dense)
+        self.assertEqual(FreshInstructions.from_data(dense.to_data()), dense)
+
+    def test_sparse_reader_checks_updates_before_restoring_identities(self):
+        dense, _, _, _ = self.extract("b878563412c3", [0, 5])
+        for mutator, message in (
+            (lambda a: a.reverse(), "must follow declaration order"),
+            (lambda a: a.append(dict(a[0])), "duplicate"),
+            (lambda a: a[0].update(name="missing"), "undeclared slot"),
+            (lambda a: a[0].update(value=TypedExpr.bool_lit(False).to_data()), "declared sort"),
+            (lambda a: a[0].update(value=TypedExpr.at(9999, TermSort.bv(64)).to_data()),
+             "expression variable"),
+        ):
+            with self.subTest(message=message):
+                wire = dense.to_data(sparse=True)
+                mutator(wire["local_edges"][0]["summary"]["simultaneous_update"])
+                with self.assertRaisesRegex(ArtifactError, message):
+                    FreshInstructions.from_data(wire)
+        wire = dense.to_data()
+        wire["local_edges"][0]["summary"]["simultaneous_update"].pop()
+        with self.assertRaisesRegex(ArtifactError, "must cover every declaration"):
+            FreshInstructions.from_data(wire)
+
+    def test_sparse_reader_preserves_external_outputs(self):
+        dense, _, _, _ = self.extract("b878563412c3", [0, 5])
+        edge = dense.local_edges[0]
+        state = {d.name: d for d in dense.declarations}
+        summary = replace(
+            edge.summary,
+            simultaneous_update=tuple(a for a in edge.summary.simultaneous_update
+                                      if a.name != "rax"),
+            external_effect=ExternalEffect(
+                HandlerBinding("opaque", "0" * 64),
+                (Assignment("arg0", TypedExpr.var("rbx", state["rbx"].sort)),),
+                (state["rax"],),
+            ),
+        )
+        dense = replace(dense, local_edges=(replace(edge, summary=summary), *dense.local_edges[1:]))
+        wire = dense.to_data(sparse=True)
+        self.assertEqual(FreshInstructions.from_data(loads(dumps(wire))), dense)
+        wire["local_edges"][0]["summary"]["simultaneous_update"].insert(
+            0, Assignment("rax", TypedExpr.bv_lit(64, 0)).to_data()
+        )
+        with self.assertRaisesRegex(ArtifactError, "external outputs overlap"):
+            FreshInstructions.from_data(wire)
 
     def solver_result(self, solver):
         result = solver.check()

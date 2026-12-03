@@ -1,103 +1,208 @@
-"""Assemble fresh instruction shards after decoding their local AYXG DAGs."""
-
+"""Pack checked fresh instruction ranges and assemble a standard CARv1 bundle."""
 from __future__ import annotations
 
-from ayxg.codec import dumps, loads
+import argparse
+import hashlib
+import json
+from itertools import chain
+from pathlib import Path
+
+from ayxg.codec import dumps
+
+from extractor.car import assemble, read_part, write_archive
 
 BUNDLE_SCHEMA = "wruh-fresh-bundle-v2"
 SHARD_SCHEMA = "wruh-fresh-shard-v1"
+CAR_BUNDLE = "wruh-fresh-bundle-car-v1"
+CAR_SHARD = "wruh-fresh-shard-car-v1"
+CAR_METADATA = "wruh-fresh-metadata-car-v1"
+CAR_CATALOG = "wruh-fresh-catalog-car-v1"
+_HEADER_FIELDS = ("schema", "declarations", "architecture")
 
 
-def merge(metadata, shards):
-    expected_ids = set(metadata["expected_occurrence_ids"])
-    occurrences = {}
-    edges = {}
-    unmodeled = {}
-    common = None
-    for shard in shards:
-        if shard["schema"] != SHARD_SCHEMA or shard["image_sha256"] != metadata["image_sha256"]:
-            raise ValueError("shard image or schema differs from the catalog")
-        extraction = shard["extraction"]
-        header = {key: extraction[key] for key in ("schema", "declarations", "architecture")}
-        if common is not None and common != header:
-            raise ValueError("shard extraction headers differ")
-        common = header
-        local_ids = set()
-        for occurrence in extraction["occurrences"]:
-            identity = occurrence["static_occurrence_id"]
-            if identity in occurrences:
-                raise ValueError(f"duplicate occurrence: {identity}")
-            occurrences[identity] = occurrence
-            local_ids.add(identity)
-        for site in extraction.get("unmodeled", ()):
-            identity = site["static_occurrence_id"]
-            if identity not in local_ids or identity in unmodeled:
-                raise ValueError(f"orphan or duplicate unmodeled site: {identity}")
-            unmodeled[identity] = site
-        for edge in extraction["local_edges"]:
-            identity = edge["edge_id"]
-            key = (identity["static_occurrence_id"], identity["outcome_id"])
-            if key[0] not in local_ids or key in edges:
-                raise ValueError(f"orphan or duplicate local edge: {key}")
-            if key[0] in unmodeled:
-                raise ValueError(f"unmodeled site also has a local edge: {key[0]}")
-            edges[key] = edge
-    if common is None:
-        raise ValueError("no extraction shards")
-    if occurrences.keys() != expected_ids:
-        missing = sorted(expected_ids - occurrences.keys())
-        unexpected = sorted(occurrences.keys() - expected_ids)
-        raise ValueError(
-            f"shards differ from catalog: {len(missing)} missing {missing[:5]}, "
-            f"{len(unexpected)} unexpected {unexpected[:5]}"
-        )
-    return {
-        **{key: value for key, value in metadata.items() if key != "expected_occurrence_ids"},
-        "schema": BUNDLE_SCHEMA,
-        "extraction": {
-            **common,
-            "occurrences": [occurrences[key] for key in sorted(occurrences)],
-            "local_edges": [edges[key] for key in sorted(edges)],
-            **({"unmodeled": [unmodeled[key] for key in sorted(unmodeled)]} if unmodeled else {}),
-        },
-    }
-
-
-def encode(payload):
-    # The codec assigns root IDs in traversal order, before sorting JSON keys.
+def encode(payload, *, indent=2):
+    # Root IDs are assigned in traversal order, before sorting JSON keys.
     def ordered(value):
         if isinstance(value, dict):
             if "op" in value and "sort" in value:
-                return value  # Preserve sharing in TypedExpr.to_data() DAGs.
+                return value
             return {key: ordered(value[key]) for key in sorted(value)}
         if isinstance(value, list):
             return [ordered(item) for item in value]
         return value
 
-    return dumps(ordered(payload), indent=2, sort_keys=True) + "\n"
+    return dumps(ordered(payload), indent=indent, sort_keys=True) + "\n"
+
+
+def _site_ids(occurrences):
+    previous = -1
+    for occurrence in occurrences:
+        current = occurrence["static_occurrence_id"]
+        if type(current) is not int or not previous < current < 1 << 64:
+            raise ValueError("unsorted, duplicate, or invalid occurrence ID")
+        yield current
+        previous = current
+
+
+def describe_range(start, end, occurrences):
+    if type(start) is not int or type(end) is not int or not 0 <= start < end < 1 << 64:
+        raise ValueError("invalid occurrence range")
+    digest = hashlib.sha256()
+    count = 0
+    for current in _site_ids(occurrences):
+        obj_offset = occurrences[count]["origin"]["object_offset"]
+        if type(obj_offset) is not int or not start <= obj_offset < end:
+            raise ValueError("occurrence lies outside its object-relative range")
+        digest.update(current.to_bytes(8, "big"))
+        count += 1
+    if not count:
+        raise ValueError("empty extraction range")
+    return {"start": start, "end": end, "sites": count, "sites_sha256": digest.hexdigest()}
+
+
+def write_shard(output, manifest, digest, start, end, extraction, expected):
+    occurrences = extraction["occurrences"]
+    actual = describe_range(start, end, occurrences)
+    if actual != expected:
+        raise ValueError("shard occurrences differ from the exact selector")
+    expected_ids = set(_site_ids(occurrences))
+    gaps = set(_site_ids(extraction.get("unmodeled", ())))
+    outcome_sites = set()
+    previous = (-1, -1)
+    for entry in extraction["local_edges"]:
+        edge = entry["edge_id"]
+        site, outcome = edge["static_occurrence_id"], edge["outcome_id"]
+        if (type(site) is not int or type(outcome) is not int or outcome < 0
+                or (site, outcome) <= previous):
+            raise ValueError("unsorted, duplicate, or invalid local edge")
+        outcome_sites.add(site)
+        previous = (site, outcome)
+    if gaps & outcome_sites or gaps | outcome_sites != expected_ids:
+        raise ValueError("each site must be modeled by an edge or explicitly unmodeled")
+    header = {key: extraction[key] for key in _HEADER_FIELDS}
+    attributes = {
+        "schema": CAR_SHARD, "image_sha256": digest, **actual,
+        "edges": len(extraction["local_edges"]), "unmodeled": len(gaps),
+        "header_sha256": hashlib.sha256(
+            json.dumps(header, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest(),
+    }
+    payload = {"schema": SHARD_SCHEMA, "image_sha256": digest, "extraction": extraction}
+    write_archive(encode(payload, indent=None).encode(), attributes, output, manifest)
+
+
+def write_catalog(directory, metadata, ranges):
+    """Separate large image metadata from the small exact coverage manifest."""
+    report = metadata["inventory"]
+    digest = metadata["image_sha256"]
+    part_attributes = {
+        "schema": CAR_METADATA, "image_sha256": digest,
+        "decoded": report["decoded"], "unresolved": len(report["unresolved"]),
+        "unexamined": len(report["unexamined"]),
+    }
+    payload = json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode()
+    root = write_archive(payload, part_attributes, directory / "metadata.car",
+                         directory / "metadata.part.json")
+    (directory / "metadata.json").write_text(json.dumps({
+        "schema": CAR_CATALOG, "image_sha256": digest, "ranges": ranges,
+        "metadata_root": root.cid.hex(),
+    }, sort_keys=True) + "\n")
+
+
+def migrate_catalog(directory):
+    """Repackage a previously generated JSON-only catalog without decoding again."""
+    metadata = json.loads((directory / "metadata.json").read_bytes())
+    expected = iter(metadata.pop("expected_occurrence_ids"))
+    ranges = []
+    for path in sorted(directory.glob("window_*.json")):
+        selection = json.loads(path.read_bytes())
+        if (selection["image_sha256"] != metadata["image_sha256"]
+                or any(current != next(expected, None)
+                       for current in _site_ids(selection["occurrences"]))):
+            raise ValueError("previous catalog disagrees with selector")
+        ranges.append(describe_range(selection["start"], selection["end"], selection["occurrences"]))
+    if not ranges or next(expected, None) is not None:
+        raise ValueError("previous catalog is incomplete")
+    write_catalog(directory, metadata, ranges)
+    build = directory / "BUILD.bazel"
+    old = build.read_text()
+    if '"metadata.car"' not in old:
+        build.write_text(old + '\nexports_files(["metadata.car"], visibility = ["//visibility:public"])\n')
+
+
+def merge_catalog(catalog, metadata, metadata_manifest, shards, output):
+    catalog = json.loads(catalog.read_bytes())
+    if catalog.get("schema") != CAR_CATALOG or not catalog.get("ranges"):
+        raise ValueError("invalid or empty CAR catalog")
+    image = catalog["image_sha256"]
+    part = read_part(metadata, metadata_manifest)
+    if (part.node.get("schema") != CAR_METADATA or part.node.get("image_sha256") != image
+            or part.root.cid.hex() != catalog["metadata_root"]):
+        raise ValueError("image metadata differs from the catalog")
+    parts_by_start = {}
+    for path, manifest in shards:
+        item = read_part(path, manifest)
+        start = item.node["start"]
+        if start in parts_by_start:
+            raise ValueError("duplicate shard range")
+        parts_by_start[start] = item
+    if len(parts_by_start) != len(catalog["ranges"]):
+        raise ValueError("shard count differs from the catalog")
+    previous, sites, edges, unmodeled = 0, 0, 0, 0
+    header = None
+    roots, parts = [], []
+    for expected in catalog["ranges"]:
+        item = parts_by_start.get(expected["start"])
+        if item is None:
+            raise ValueError("missing shard range")
+        parts.append(item)
+        node = item.node
+        actual = {key: node[key] for key in ("start", "end", "sites", "sites_sha256")}
+        if (node.get("schema") != CAR_SHARD or node["image_sha256"] != image
+                or actual != expected or not previous <= node["start"] < node["end"]
+                or node["sites"] < 1 or not 0 <= node["unmodeled"] <= node["sites"]
+                or node["edges"] < node["sites"] - node["unmodeled"]):
+            raise ValueError("shard range or coverage differs from the exact catalog")
+        if header is not None and header != node["header_sha256"]:
+            raise ValueError("shard extraction headers differ")
+        header = node["header_sha256"]
+        previous = node["end"]
+        sites += node["sites"]
+        edges += node["edges"]
+        unmodeled += node["unmodeled"]
+        roots.append(item.root)
+    assemble({
+        "schema": CAR_BUNDLE, "image_sha256": image, "metadata": part.root,
+        "shards": roots, "sites": sites, "edges": edges, "unmodeled": unmodeled,
+    }, chain((part,), parts), output)
+    return sites, edges, unmodeled, part.node
 
 
 def main():
-    import argparse
-    import json
-    from pathlib import Path
-
     parser = argparse.ArgumentParser()
-    parser.add_argument("metadata", type=Path)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("shards", type=Path, nargs="+")
+    commands = parser.add_subparsers(dest="command", required=True)
+    migration = commands.add_parser("migrate-catalog")
+    migration.add_argument("directory", type=Path)
+    merge = commands.add_parser("merge")
+    for name in ("catalog", "metadata", "metadata_manifest", "output"):
+        merge.add_argument(name, type=Path)
+    merge.add_argument("parts", type=Path, nargs="+")
     args = parser.parse_args()
-    metadata = json.loads(args.metadata.read_text())
-    shards = (loads(path.read_text()) for path in args.shards)
-    bundle = merge(metadata, shards)
-    args.output.write_text(encode(bundle))
-    extraction = bundle["extraction"]
-    print(f"Verified all {len(extraction['occurrences'])} catalog occurrences "
-          f"({len(extraction['local_edges'])} local edges, "
-          f"{len(extraction.get('unmodeled', ()))} unmodeled), "
-          f"{bundle['inventory']['decoded']} total decoded, "
-          f"{len(bundle['inventory']['unresolved'])} unresolved intervals, "
-          f"{len(bundle['inventory']['unexamined'])} unexamined intervals.")
+    if args.command == "migrate-catalog":
+        migrate_catalog(args.directory)
+        return
+    arcs = {p.name.removesuffix(".car"): p for p in args.parts if p.suffix == ".car"}
+    manifests = {p.name.removesuffix(".part.json"): p for p in args.parts
+                 if p.name.endswith(".part.json")}
+    if arcs.keys() != manifests.keys() or len(arcs) * 2 != len(args.parts):
+        raise ValueError("each shard needs exactly one CAR and one manifest")
+    sites, edges, unmodeled, inventory = merge_catalog(
+        args.catalog, args.metadata, args.metadata_manifest,
+        [(arc, manifests[name]) for name, arc in arcs.items()], args.output,
+    )
+    print(f"Verified all {sites} catalog occurrences ({edges} local edges, {unmodeled} unmodeled), "
+          f"{inventory['decoded']} total decoded, {inventory['unresolved']} unresolved intervals, "
+          f"{inventory['unexamined']} unexamined intervals.")
 
 
 if __name__ == "__main__":

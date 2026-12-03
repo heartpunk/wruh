@@ -137,6 +137,16 @@ class LoadedImageSemantics(unittest.TestCase):
             self.assertEqual([site["static_occurrence_id"] for site in model["unmodeled"]], [pc + 1])
             self.assertIn("Iop_PRem1F64", model["unmodeled"][0]["reason"])
             self.assertEqual({edge["source"] for edge in model["local_edges"]}, {pc, pc + 3})
+            from extractor.fresh import FreshInstructions
+            self.assertEqual(model["schema"], "wruh-fresh-instructions-v2")
+            for edge in model["local_edges"]:
+                self.assertEqual(
+                    [assignment["name"] for assignment in edge["summary"]["simultaneous_update"]],
+                    ["rip"],
+                )
+            hydrated = FreshInstructions.from_data(model)
+            self.assertEqual(len(hydrated.local_edges[0].summary.simultaneous_update),
+                             len(hydrated.declarations))
 
     def test_real_elf_unresolved_and_pending_extents(self):
         with tempfile.TemporaryDirectory() as directory:

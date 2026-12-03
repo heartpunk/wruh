@@ -36,7 +36,7 @@ py_binary(
 
 py_binary(
     name = "merge_fresh",
-    srcs = ["shard_bundle.py"],
+    srcs = ["car.py", "shard_bundle.py"],
     main = "shard_bundle.py",
     visibility = ["//lua:__pkg__"],
     deps = ["@wruh_ayxg//:ayxg"],

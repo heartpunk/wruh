@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
-from ayxg.expr import ArtifactError, Declaration, TermSort, TypedExpr
+from ayxg.expr import ArtifactError, Declaration, TermSort, TypedExpr, free_references
 
 _ID_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._:-]*\Z")
 _SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
@@ -96,6 +96,14 @@ class Assignment:
 
     def __post_init__(self) -> None:
         _identifier(self.name, "assignment.name")
+
+    def is_identity(self, slot: tuple[int, TermSort] | None) -> bool:
+        if slot is None or self.value.op != "var":
+            return False
+        index, sort = slot
+        return self.value.sort == sort and (
+            self.value.name == self.name or self.value.index == index
+        )
 
     def to_data(self) -> dict[str, Any]:
         return {"name": self.name, "value": self.value.to_data()}
@@ -190,13 +198,14 @@ class ExternalEffect:
                     f"external effect output {output.name!r} is absent "
                     "or has the wrong sort"
                 )
-        for argument in self.arguments:
-            for name, sort in argument.value.variable_sorts().items():
-                if declared.get(name) != sort:
-                    raise ArtifactError(
-                        f"external effect argument variable {name!r} is "
-                        "absent or has the wrong sort"
-                    )
+        for ref, sort in free_references(argument.value for argument in self.arguments).items():
+            actual = declared.get(ref) if isinstance(ref, str) else (
+                declarations[ref].sort if ref < len(declarations) else None
+            )
+            if actual != sort:
+                raise ArtifactError(
+                    f"external effect argument variable {ref!r} is absent or has the wrong sort"
+                )
 
     def to_data(self) -> dict[str, Any]:
         return {
@@ -580,12 +589,17 @@ class StepSummary:
         names = tuple(assignment.name for assignment in self.simultaneous_update)
         _unique(names, "step_summary.simultaneous_update")
 
-    def to_data(self) -> dict[str, Any]:
+    def to_data(
+        self, *, identity_slots: Mapping[str, tuple[int, TermSort]] | None = None
+    ) -> dict[str, Any]:
         result = {
             "guard": self.guard.to_data(),
             "simultaneous_update": [
                 assignment.to_data()
                 for assignment in self.simultaneous_update
+                if identity_slots is None or not assignment.is_identity(
+                    identity_slots.get(assignment.name)
+                )
             ],
             "target": self.target.to_data(),
             "mirrored_pc": self.mirrored_pc.to_data(),
@@ -642,12 +656,37 @@ class StepSummary:
                 argument.value
                 for argument in self.external_effect.arguments
             )
-        for expression in expressions:
-            for name, sort in expression.variable_sorts().items():
-                if declared.get(name) != sort:
-                    raise ArtifactError(
-                        f"expression variable {name!r} is absent or has wrong sort"
-                    )
+        for ref, sort in free_references(expressions).items():
+            actual = declared.get(ref) if isinstance(ref, str) else (
+                declarations[ref].sort if ref < len(declarations) else None
+            )
+            if actual != sort:
+                raise ArtifactError(f"expression variable {ref!r} is absent or has wrong sort")
+
+    def restore_identities(
+        self, declarations: tuple[Declaration, ...],
+        identities: Mapping[str, Assignment],
+    ) -> StepSummary:
+        """Validate the sparse update and restore its complete in-memory form."""
+        explicit = {assignment.name: assignment for assignment in self.simultaneous_update}
+        effects = (
+            set() if self.external_effect is None
+            else {output.name for output in self.external_effect.outputs}
+        )
+        if explicit.keys() & effects:
+            raise ArtifactError("step_summary assignments and external outputs overlap")
+        if explicit.keys() - identities.keys():
+            raise ArtifactError("step_summary assignment targets an undeclared slot")
+        if tuple(explicit) != tuple(d.name for d in declarations if d.name in explicit):
+            raise ArtifactError(
+                "step_summary simultaneous update must follow declaration order"
+            )
+        restored = replace(self, simultaneous_update=tuple(
+            explicit.get(d.name, identities[d.name])
+            for d in declarations if d.name not in effects
+        ))
+        restored.validate(declarations)
+        return restored
 
     @classmethod
     def from_data(cls, value: Any, field: str = "step_summary") -> StepSummary:
@@ -700,11 +739,13 @@ class LocalEdge:
                     "local_edge fault_kind conflicts with jumpkind"
                 )
 
-    def to_data(self) -> dict[str, Any]:
+    def to_data(
+        self, *, identity_slots: Mapping[str, tuple[int, TermSort]] | None = None
+    ) -> dict[str, Any]:
         result = {
             "edge_id": self.id.to_data(),
             "source": self.source,
-            "summary": self.summary.to_data(),
+            "summary": self.summary.to_data(identity_slots=identity_slots),
         }
         if self.jumpkind is not None:
             result["jumpkind"] = self.jumpkind
