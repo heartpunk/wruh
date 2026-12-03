@@ -49,6 +49,23 @@
         "type": "github"
       }
     },
+    "equanimity": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796254747,
+        "narHash": "sha256-FufdDgdQ/H9KkayhMTNen/Il7TAx6xSrBO29B26xrjc=",
+        "owner": "heartpunk",
+        "repo": "equanimity",
+        "rev": "d0d69a4823c5a8acace7776403ba033301354809",
+        "type": "github"
+      },
+      "original": {
+        "owner": "heartpunk",
+        "repo": "equanimity",
+        "rev": "d0d69a4823c5a8acace7776403ba033301354809",
+        "type": "github"
+      }
+    },
     "exit-codes-src": {
       "flake": false,
       "locked": {
@@ -181,6 +198,7 @@
     "root": {
       "inputs": {
         "ayxg": "ayxg",
+        "equanimity": "equanimity",
         "ifrl": "ifrl",
         "nixpkgs": [
           "ifrl",

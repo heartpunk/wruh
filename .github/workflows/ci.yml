@@ -89,5 +89,11 @@ jobs:
         with:
           roots-directory: ${{ runner.temp }}/fleet-roots
           attic-token: ${{ secrets.ATTIC_PUSH_TOKEN }}
-          cachix-name: wruh
-          cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - name: Mirror the public Apache fixture to Cachix
+        if: github.repository == 'heartpunk/wruh' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ATTIC_CI_ENABLED == 'true'
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: |
+          if [[ -n "$CACHIX_AUTH_TOKEN" ]]; then
+            cachix push wruh "${WRUH_APACHE_HTTPD%/bin/httpd}" || echo '::warning::Apache fixture mirror failed.'
+          fi

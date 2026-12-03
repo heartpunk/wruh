@@ -51,3 +51,5 @@ git_override(
     remote = "https://github.com/heartpunk/ayxg.git",
     commit = "6ea048bc3277376c6a4f5ccc0bc0f1cdc37499f1",
 )
+equanimity_repository = use_repo_rule("//tools:nix_native_deps.bzl", "equanimity_repository")
+equanimity_repository(name = "wruh_equanimity")
