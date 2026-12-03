@@ -14,6 +14,9 @@ concurrency:
 
 jobs:
   checks:
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -41,31 +44,30 @@ jobs:
         with:
           name: wruh
           extraPullNames: ifrl,ayxg
-          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-      - name: Require Cachix write token for repository builds
-        if: >-
-          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
-        env:
-          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        run: |
-          if [[ -z "$CACHIX_AUTH_TOKEN" ]]; then
-            echo '::error::CACHIX_AUTH_TOKEN is required to publish the WRUH cache.'
-            exit 1
-          fi
+          skipPush: true
+      - name: Enable fleet cache reads
+        if: github.repository == 'heartpunk/wruh' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ATTIC_CI_ENABLED == 'true'
+        uses: heartpunk/ifrl/.github/actions/fleet-cache-read@0dbf02f40af9651f339b0f862fbfb8807d810943
+        with:
+          client-id: ${{ vars.ATTIC_TS_CLIENT_ID }}
+          audience: ${{ vars.ATTIC_TS_AUDIENCE }}
+          public-key: ${{ vars.ATTIC_PUBLIC_KEY }}
       - name: Use HTTPS for public GitHub flake inputs
         run: |
           git config --global --add url.https://github.com/.insteadOf ssh://git@github.com/
           git config --global --add url.https://github.com/.insteadOf git@github.com:
       - name: Build the pinned development shell
-        run: nix develop --no-write-lock-file --command true
+        run: |
+          mkdir -p "$RUNNER_TEMP/fleet-roots"
+          nix develop --profile "$RUNNER_TEMP/fleet-roots/default" --no-write-lock-file --command true
       - name: Check Python source syntax
         run: python3 -m compileall -q extractor tools
 
       - name: Build pinned Apache binary for SIGTRAP regression
         run: |
           set -euo pipefail
-          apache_outputs="$(nix build --no-link --no-write-lock-file --print-out-paths .#packages.x86_64-linux.apacheHttpdPinned.out)"
+          apache_outputs="$(nix build --profile "$RUNNER_TEMP/fleet-roots/apache" --no-link \
+            --no-write-lock-file --print-out-paths .#packages.x86_64-linux.apacheHttpdPinned.out)"
           if [[ -z "$apache_outputs" || "$apache_outputs" == *$'\n'* ]]; then
             printf 'Expected exactly one Apache out path, got:\n%s\n' "$apache_outputs" >&2
             exit 1
@@ -81,3 +83,11 @@ jobs:
         run: |
           # shellcheck disable=SC2016
           nix develop --no-write-lock-file --command bash -c 'export PYTHONPATH="$GITHUB_WORKSPACE${PYTHONPATH:+:$PYTHONPATH}"; exec python3 -m pytest tests -v'
+      - name: Publish Nix closures
+        if: github.repository == 'heartpunk/wruh' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ATTIC_CI_ENABLED == 'true'
+        uses: heartpunk/ifrl/.github/actions/fleet-cache-publish@0dbf02f40af9651f339b0f862fbfb8807d810943
+        with:
+          roots-directory: ${{ runner.temp }}/fleet-roots
+          attic-token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          cachix-name: wruh
+          cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
