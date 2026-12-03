@@ -12,6 +12,6 @@ jobs:
   baselines:
     uses: heartpunk/ifrl/.github/workflows/suite-baselines.yml@main
     with:
-      baseline-ref: 9706ba575742068658f6225e7dadc820692df02e
+      baseline-ref: main
       python-nix-shell: '.'
-      lean-nix-shell: '.#lean-ci-result'
+      lean-nix-shell: ''
