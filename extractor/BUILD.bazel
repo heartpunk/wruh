@@ -50,6 +50,7 @@ integer_setting(
 integer_setting(
     name = "lua_scope_bytes",
     build_setting_default = 1024,
+    minimum = 0,
 )
 
 extraction_settings(

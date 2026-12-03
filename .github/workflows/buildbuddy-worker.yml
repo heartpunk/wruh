@@ -1,0 +1,67 @@
+name: Publish BuildBuddy worker image
+
+on:
+  pull_request:
+    paths: &inputs
+      - .github/workflows/buildbuddy-worker.yml
+      - flake.nix
+      - flake.lock
+  push:
+    branches: [main]
+    paths: *inputs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: buildbuddy-lua-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    # Never publish images built from fork PRs or execute them with repository credentials.
+    if: >-
+      github.repository == 'heartpunk/wruh' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+        with:
+          github_access_token: ${{ github.token }}
+          extra_nix_config: accept-flake-config = true
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
+        with:
+          name: wruh
+          extraPullNames: ifrl,ayxg
+          skipPush: true
+      - name: Validate image startup without host environment or network
+        run: |
+          set -euo pipefail
+          archive=$(nix build --no-link --no-write-lock-file --print-out-paths .#buildbuddyWorkerImage)
+          docker load --input "$archive"
+          docker run --rm --network=none --user 0:0 --entrypoint /usr/bin/env \
+            wruh-buildbuddy-worker:runtime -i PATH=/bin:/usr/bin python3 -c \
+            'import getpass; assert getpass.getuser() == "root"; import angr, pyvex, z3'
+      - name: Publish the flake-built worker to GHCR
+        env:
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          source_sha=$(git rev-parse HEAD)
+          tag="buildbuddy-$source_sha"
+          if [[ -n "$PR_NUMBER" ]]; then
+            tag="buildbuddy-pr-$PR_NUMBER-$source_sha"
+          fi
+          image=$(nix run --no-write-lock-file .#publishBuildbuddyWorker -- ghcr.io/heartpunk/wruh-dev "$tag")
+          printf 'Worker image: %s\n' "$image" >> "$GITHUB_STEP_SUMMARY"

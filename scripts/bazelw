@@ -4,4 +4,12 @@ if [[ "${1:-}" == "build" && " $* " == *" --config=reapi "* && "$(uname -s)" != 
   printf '%s\n' 'Wruh REAPI execution requires the qualified Linux Bazel frontend.' >&2
   exit 2
 fi
+if [[ "${1:-}" == build && " $* " == *" --config=buildbuddy "* ]]; then
+    image=${WRUH_BUILDBUDDY_IMAGE:-}
+    if [[ ! "$image" =~ ^ghcr\.io/[a-z0-9._-]+(/[a-z0-9._-]+)+@sha256:[a-f0-9]{64}$ ]]; then
+        printf '%s\n' 'Set WRUH_BUILDBUDDY_IMAGE to the GHCR digest from publishBuildbuddyWorker.' >&2
+        exit 2
+    fi
+    set -- "$@" "--remote_default_exec_properties=container-image=docker://$image"
+fi
 exec bazel "$@"

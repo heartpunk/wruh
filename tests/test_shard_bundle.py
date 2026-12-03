@@ -26,6 +26,7 @@ class ShardBundleTest(unittest.TestCase):
             }
 
         metadata = {
+            "expected_occurrence_ids": [10, 20],
             "image_sha256": "image",
             "inventory": {"decoded": 4, "unresolved": [{"start": 1, "end": 2}]},
             "loaded_image": {"objects": [{"sha256": "image"}]},
@@ -39,9 +40,17 @@ class ShardBundleTest(unittest.TestCase):
         self.assertEqual(output, encode(merge(metadata, reversed(shards))))
         result = loads(output)
         for key, expected in metadata.items():
-            self.assertEqual(result[key], expected)
+            if key == "expected_occurrence_ids":
+                self.assertNotIn(key, result)
+            else:
+                self.assertEqual(result[key], expected)
         edges = result["extraction"]["local_edges"]
         self.assertEqual([edge["summary"]["mirrored_pc"] for edge in edges],
                          [TypedExpr.bv_lit(64, 11), TypedExpr.bv_lit(64, 23)])
         with self.assertRaisesRegex(ValueError, "duplicate occurrence"):
             merge(metadata, [shards[0], shards[0]])
+
+        with self.assertRaisesRegex(ValueError, "1 missing"):
+            merge(metadata, shards[:1])
+        with self.assertRaisesRegex(ValueError, "1 unexpected"):
+            merge(metadata, [shards[0], shard(30, 31)])
