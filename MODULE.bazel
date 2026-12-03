@@ -49,5 +49,5 @@ bazel_dep(name = "ayxg", version = "0.1.0")
 git_override(
     module_name = "ayxg",
     remote = "https://github.com/heartpunk/ayxg.git",
-    commit = "0af26bcccbaeb86d1b60367b489582f85ed77b59",
+    commit = "6ea048bc3277376c6a4f5ccc0bc0f1cdc37499f1",
 )

@@ -217,7 +217,7 @@
     },
     "@@ifrl+//bazel/lean:repositories.bzl%lean_repositories": {
       "general": {
-        "bzlTransitiveDigest": "D5yJyEY1UGzcNAJ1TXH01TiGD3NBZTd4e6DEq3rXxrA=",
+        "bzlTransitiveDigest": "gZ4KzeBFURKiZgabpLQwQ3w3c/HGQ/b4/R2KO4rJ5kU=",
         "usagesDigest": "oVuXlicTltB2rwDJWn8OvKctLv9Vzyv51q9BcUhkly4=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
