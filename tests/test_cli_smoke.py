@@ -23,6 +23,8 @@ class CliSmokeTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("--artifact", result.stdout)
+        for option in ("--objects", "--data-intervals", "--chunk-size", "--seed"):
+            self.assertIn(option, result.stdout)
 
 
 if __name__ == "__main__":
