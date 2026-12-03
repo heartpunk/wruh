@@ -41,6 +41,7 @@
               '';
             };
         in {
+        lean-ci-result = pkgs.mkShellNoCC { packages = [ pkgs.python312 ]; };
         default = pkgs.mkShell {
           inputsFrom = [ ifrl.devShells.${system}.default ayxg.devShells.${system}.default ];
           packages = [

@@ -23,18 +23,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check AYXG dependency locks agree
+      - name: Check Nix and Bazel use the same AYXG revision
         run: |
-          python3 - <<'PY'
-          import json
-
-          with open('flake.lock') as f:
-              flake_rev = json.load(f)['nodes']['ayxg']['locked']['rev']
-          with open('lake-manifest.json') as f:
-              lake_rev = next(p['rev'] for p in json.load(f)['packages'] if p['name'] == 'ayxg')
-          if flake_rev != lake_rev:
-              raise SystemExit('AYXG revisions differ between flake.lock and lake-manifest.json')
-          PY
+          revision=$(jq -r '.nodes.ayxg.locked.rev' flake.lock)
+          grep -F 'commit = "'"$revision"'"' MODULE.bazel
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
         with:
           github_access_token: ${{ github.token }}
@@ -47,10 +39,9 @@ jobs:
           skipPush: true
       - name: Enable fleet cache reads
         if: github.repository == 'heartpunk/wruh' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ATTIC_CI_ENABLED == 'true'
-        uses: heartpunk/ifrl/.github/actions/fleet-cache-read@0dbf02f40af9651f339b0f862fbfb8807d810943
+        uses: heartpunk/ifrl/.github/actions/fleet-cache-read@b182bc53fa7875d350cd491e51d93426ebcfd406
         with:
-          client-id: ${{ vars.ATTIC_TS_CLIENT_ID }}
-          audience: ${{ vars.ATTIC_TS_AUDIENCE }}
+          read-url: ${{ vars.ATTIC_READ_URL }}
           public-key: ${{ vars.ATTIC_PUBLIC_KEY }}
       - name: Use HTTPS for public GitHub flake inputs
         run: |
@@ -83,6 +74,25 @@ jobs:
         run: |
           # shellcheck disable=SC2016
           nix develop --no-write-lock-file --command bash -c 'export PYTHONPATH="$GITHUB_WORKSPACE${PYTHONPATH:+:$PYTHONPATH}"; exec python3 -m pytest tests -v'
+      - name: Check out the shared IFRL Bazel profile
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: heartpunk/ifrl
+          ref: 9706ba575742068658f6225e7dadc820692df02e
+          path: .ifrl-ci
+          sparse-checkout: |
+            bazel/buildbuddy.bazelrc
+            ci/bazel-lean.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Run the Lean graph and checks on BuildBuddy
+        env:
+          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
+          TRUSTED_BUILD: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/fleet-roots"
+          nix develop --profile "$RUNNER_TEMP/fleet-roots/lean" --no-write-lock-file --command \
+            bash .ifrl-ci/ci/bazel-lean.sh --build_python_zip=false //:all //Wruh:all //tests:lean_fault_edge_parity_test
       - name: Publish Nix closures
         if: github.repository == 'heartpunk/wruh' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ATTIC_CI_ENABLED == 'true'
         uses: heartpunk/ifrl/.github/actions/fleet-cache-publish@0dbf02f40af9651f339b0f862fbfb8807d810943
