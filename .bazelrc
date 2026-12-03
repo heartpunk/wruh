@@ -21,3 +21,5 @@ build:reapi --jobs=48
 
 common --repo_env=IFRL_ANGR_ENVIRONMENT
 common --repo_env=WRUH_AYXG_SOURCE
+common --repo_env=WRUH_EQUANIMITY_SOURCE
+common --repo_env=WRUH_ASPECTLIB_PATH

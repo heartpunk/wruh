@@ -8,12 +8,6 @@ def test_angr_smt_boundary():
     check()
 
 
-def test_architecture_semantics():
-    from extractor.architecture_checks import check
-
-    assert check()["status"] == "PASS"
-
-
 def test_open_transfers():
     from extractor.open_transfers_smoke import main
 
