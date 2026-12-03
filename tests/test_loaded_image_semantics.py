@@ -20,97 +20,12 @@ preload_libstdcxx()
 from cle.backends.elf.relocation.amd64 import R_X86_64_64, R_X86_64_COPY, R_X86_64_PC32
 from cle.backends.elf.relocation.generic import GenericTLSDescriptorReloc
 from cle.backends.relocation import Relocation
+from extractor.elf_fixture import elf_fixture
 from extractor.loaded_image import (
     load_object_set,
     loaded_image_data,
     relocation_write_size,
 )
-
-
-def elf_fixture(path, relocations=()):
-    """ET_DYN with one load segment, explicit sections, and dynamic relocations.
-
-    Relocations are (offset within data, ELF type, symbol index, addend).
-    Symbol 1 is undefined; symbol 2 names the RET instruction at 0x200.
-    """
-    raw = bytearray(0x1000)
-    raw[:64] = struct.pack(
-        "<16sHHIQQQIHHHHHH",
-        b"\x7fELF\x02\x01\x01" + bytes(9),
-        3,
-        62,
-        1,
-        0x200,
-        64,
-        0x800,
-        0,
-        64,
-        56,
-        2,
-        64,
-        8,
-        7,
-    )
-    raw[64:120] = struct.pack("<IIQQQQQQ", 1, 7, 0, 0, 0, len(raw), len(raw), 0x1000)
-    raw[120:176] = struct.pack("<IIQQQQQQ", 2, 6, 0x600, 0x600, 0x600, 144, 144, 8)
-    raw[0x200] = 0xC3
-    raw[0x300:0x340] = bytes(range(0x80, 0xC0))
-    for index, (offset, kind, symbol, addend) in enumerate(relocations):
-        struct.pack_into(
-            "<QQq",
-            raw,
-            0x400 + index * 24,
-            0x300 + offset,
-            (symbol << 32) | kind,
-            addend,
-        )
-    strings = b"\0external\0fixture\0"
-    raw[0x580 : 0x580 + len(strings)] = strings
-    struct.pack_into("<IBBHQQ", raw, 0x518, 1, 0x11, 0, 0, 0, 8)
-    struct.pack_into("<IBBHQQ", raw, 0x530, 10, 0x12, 0, 1, 0x200, 1)
-    dynamic = (
-        (5, 0x580),
-        (6, 0x500),
-        (7, 0x400),
-        (8, len(relocations) * 24),
-        (9, 24),
-        (10, len(strings)),
-        (11, 24),
-        (0, 0),
-        (0, 0),
-    )
-    for index, pair in enumerate(dynamic):
-        struct.pack_into("<qQ", raw, 0x600 + index * 16, *pair)
-    names = b"\0.text\0.data\0.rela.dyn\0.dynsym\0.dynstr\0.dynamic\0.shstrtab\0"
-    raw[0x700 : 0x700 + len(names)] = names
-    sections = (
-        (".text", 1, 6, 0x200, 1, 0, 0, 1, 0),
-        (".data", 1, 3, 0x300, 64, 0, 0, 8, 0),
-        (".rela.dyn", 4, 2, 0x400, len(relocations) * 24, 4, 0, 8, 24),
-        (".dynsym", 11, 2, 0x500, 72, 5, 1, 8, 24),
-        (".dynstr", 3, 2, 0x580, len(strings), 0, 0, 1, 0),
-        (".dynamic", 6, 3, 0x600, 144, 5, 0, 8, 16),
-        (".shstrtab", 3, 0, 0x700, len(names), 0, 0, 1, 0),
-    )
-    for index, (name, kind, flags, offset, size, link, info, align, entry) in enumerate(
-        sections, 1
-    ):
-        struct.pack_into(
-            "<IIQQQQIIQQ",
-            raw,
-            0x800 + index * 64,
-            names.index(name.encode()),
-            kind,
-            flags,
-            offset if flags else 0,
-            offset,
-            size,
-            link,
-            info,
-            align,
-            entry,
-        )
-    path.write_bytes(raw)
 
 
 class LoadedImageSemantics(unittest.TestCase):
@@ -139,7 +54,7 @@ class LoadedImageSemantics(unittest.TestCase):
             path = Path(directory) / "relocations.so"
             # PC32=4, absolute=8, IRELATIVE pending resolver=8, TLSDESC=16.
             elf_fixture(
-                path, ((0, 2, 1, 0), (8, 1, 1, 0), (24, 37, 0, 0x200), (40, 36, 1, 0))
+                path, ((0, 2, 1, 0), (8, 1, 1, 0), (24, 37, 0, 0x200), (40, 36, 1, 0)), code=b"\xc3"
             )
             self.assertEqual(
                 [
@@ -213,8 +128,8 @@ class LoadedImageSemantics(unittest.TestCase):
                 root / "library.so",
                 root / "objects.json",
             )
-            elf_fixture(entry)
-            elf_fixture(library)
+            elf_fixture(entry, code=b"\xc3")
+            elf_fixture(library, code=b"\xc3")
             record = {
                 "path": str(library),
                 "base_addr": 0x900000,
@@ -282,7 +197,7 @@ class LoadedImageSemantics(unittest.TestCase):
     def test_unknown_elf_relocation_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "unsupported.so"
-            elf_fixture(path, ((0, 999, 1, 0),))
+            elf_fixture(path, ((0, 999, 1, 0),), code=b"\xc3")
             with self.assertRaisesRegex(
                 ValueError, "unsupported skipped ELF relocation 999"
             ):
