@@ -1,1 +1,86 @@
-exports_files(["flake.lock", "pytest.ini"])
+load("@ifrl//bazel/lean:defs.bzl", "lean_module")
+load("@ifrl//bazel/lean:lean_checks.bzl", "lean_check_runner", "lean_check_test")
+
+exports_files([
+    "flake.lock",
+    "pytest.ini",
+])
+
+lean_module(
+    name = "Wruh",
+    package_name = "wruh",
+    src = "Wruh.lean",
+    external = True,
+    legacy = True,
+    module_name = "Wruh",
+    options = {"weak.linter.concreteInstances": False},
+    transitive_imports = True,
+    visibility = ["//visibility:public"],
+    worker = True,
+    deps = [
+        "//Wruh:AyxgSymex",
+        "//Wruh:FreshExtraction",
+        "//Wruh:FreshTransform",
+        "//Wruh:Observation",
+    ],
+)
+
+lean_check_runner(
+    name = "wruh-fresh",
+    src = "//Wruh:AngrMain.lean",
+    visibility = ["//tests:__pkg__"],
+    deps = ["//Wruh:AngrMain"],
+)
+
+lean_check_test(
+    name = "fresh_transform_proof_audit_test",
+    check_args = [
+        "-DwarningAsError=true",
+        "notes/fresh-transform-core/ProofAudit.lean",
+    ],
+    data = ["notes/fresh-transform-core/ProofAudit.lean"],
+    forbid_sorry_axiom = True,
+    deps = ["//Wruh:FreshTransform"],
+)
+
+lean_check_test(
+    name = "fresh_transport_proof_audit_test",
+    check_args = [
+        "-DwarningAsError=true",
+        "notes/fresh-semantic-transport/ProofAudit.lean",
+    ],
+    data = ["notes/fresh-semantic-transport/ProofAudit.lean"],
+    forbid_sorry_axiom = True,
+    deps = ["//Wruh:AyxgSymex"],
+)
+
+lean_check_test(
+    name = "shake_test",
+    src = "@ifrl//bazel/lean:LeanChecks.lean",
+    check_args = [
+        "shake",
+        "Wruh.Observation",
+        "Wruh.FreshExtraction",
+        "Wruh.FreshTransform",
+    ],
+    deps = [
+        "//Wruh:FreshExtraction",
+        "//Wruh:FreshTransform",
+        "//Wruh:Observation",
+    ],
+)
+
+lean_check_test(
+    name = "lean_lint_test",
+    src = "@ifrl//bazel/lean:LeanChecks.lean",
+    check_args = [
+        "lint",
+        "Wruh",
+    ],
+    deps = [
+        ":Wruh",
+        "//Wruh:AngrDriverExamples",
+        "//Wruh:FreshExtractionExamples",
+        "//Wruh:FreshTransformExamples",
+    ],
+)

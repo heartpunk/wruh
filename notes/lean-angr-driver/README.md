@@ -1,6 +1,6 @@
 # Lean-led fresh extraction
 
-`lake exe wruh-fresh` owns the function and instruction loop, decodes AYXG's
+`bazel run //:wruh-fresh --` owns the function and instruction loop, decodes AYXG's
 typed expression DAG in Lean, calls `Wruh.FreshExtraction.extractTagged`, and
 writes the existing `ayxg-artifact-dag-v1` fresh bundle. The persistent Python
 worker performs binary inventory and one angr successor step when Lean requests
@@ -16,7 +16,7 @@ scripts/stage-ayxg ~/code/ayxg
 scripts/stage-angr-nix ~/code/angr-nix
 export WRUH_AYXG_SOURCE="$PWD/.dependencies/ayxg"
 nix develop path:. --command nix develop "path:$WRUH_AYXG_SOURCE" --command \
-  lake exe wruh-fresh --artifact /absolute/path/to/binary --root root_symbol \
+  bazel run //:wruh-fresh -- --artifact /absolute/path/to/binary --root root_symbol \
   --output /absolute/path/to/fresh.json
 ```
 

@@ -17,9 +17,7 @@ docker exec --interactive "$container" ./scripts/wruh-env bash -euo pipefail <<'
   git rev-parse HEAD
   python3 -c "import angr, z3; assert angr.__version__.startswith('10.')"
   lean --version
-  test -f .lake/build/lib/lean/Wruh/FreshExtraction.olean
-  test -x .lake/build/bin/wruh-fresh
-  lake build Wruh wruh-fresh
+  bazel test --strategy=RunfilesTree=local //tests:lean_fault_edge_parity_test
   python3 -m unittest discover -s tests -p test_cli_smoke.py -v
   # Exercise Nix writes as well as reads without needing network access.
   nix build --offline --impure --no-link --expr 'derivation {

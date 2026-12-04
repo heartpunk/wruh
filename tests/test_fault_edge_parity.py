@@ -28,12 +28,12 @@ class FaultEdgeParity(unittest.TestCase):
         self.assertEqual(expected, (TypedExpr.at(1, bv64),))
         self.assertNotEqual(expected, (TypedExpr.at(0, bv64),))
 
-    def check_hlt(self, command):
+    def check_hlt(self, command, **extra_environment):
         with tempfile.TemporaryDirectory() as directory:
             binary = Path(directory) / "fixture.so"
             output = Path(directory) / "bundle.json"
             elf_fixture(binary, code=b"\xf4")
-            env = dict(os.environ, WRUH_PYTHON=sys.executable)
+            env = dict(os.environ, WRUH_PYTHON=sys.executable, **extra_environment)
             env["PYTHONPATH"] = os.pathsep.join(str(Path(p).absolute()) for p in sys.path if p)
             subprocess.run([*command, "--artifact", str(binary), "--root", "fixture",
                             "--root-only", "--output", str(output)], env=env, check=True)
@@ -59,6 +59,13 @@ class FaultEdgeParity(unittest.TestCase):
     def test_python_hlt(self):
         self.check_hlt([sys.executable, "-m", "extractor.extract_cli"])
 
-    @unittest.skipUnless(os.environ.get("WRUH_LEAN_EXE"), "requires built Lean extractor")
+    @unittest.skipUnless(os.environ.get("WRUH_LEAN_EXE") or os.environ.get("WRUH_LEAN_RLOCATION"), "requires built Lean extractor")
     def test_lean_hlt(self):
-        self.check_hlt([os.environ["WRUH_LEAN_EXE"]])
+        if location := os.environ.get("WRUH_LEAN_RLOCATION"):
+            import ayxg
+
+            ayxg_source = str(Path(ayxg.__file__).absolute().parents[2])
+            executable = Path(os.environ["TEST_SRCDIR"], location)
+            self.check_hlt([str(executable)], WRUH_AYXG_SOURCE=ayxg_source)
+        else:
+            self.check_hlt([os.environ["WRUH_LEAN_EXE"]])

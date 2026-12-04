@@ -4,30 +4,152 @@ load("@ifrl//bazel/lean:defs.bzl", "lean_module")
 
 lean_module(
     name = "FreshExtraction",
-    src = "FreshExtraction.lean",
-    module_name = "Wruh.FreshExtraction",
     package_name = "wruh",
+    src = "FreshExtraction.lean",
+    external = True,
+    module_name = "Wruh.FreshExtraction",
     options = {"weak.linter.concreteInstances": False},
+    transitive_imports = True,
     visibility = [
         "//visibility:public",
     ],
-    external = True,
+    worker = True,
     deps = [
         "@ayxg//Ayxg/LTS/QfAbv:SymbolicStep",
-        "@ayxg//Ayxg/LTS/QfAbv:SymbolicTransition",
-        "@ayxg//Ayxg/LTS/QfAbv:SymbolicTransitionSystem",
-        "@ayxg//Ayxg/QfAbv:Ast",
-        "@ayxg//Ayxg/QfAbv:Env",
-        "@ayxg//Ayxg/QfAbv:Eval",
-        "@ayxg//Ayxg/QfAbv:FPValue",
-        "@ayxg//Ayxg/QfAbv:FloatSMT",
-        "@ayxg//Ayxg/QfAbv:FpEval",
-        "@ayxg//Ayxg/QfAbv:FpTypes",
-        "@ayxg//Ayxg/QfAbv:Step",
-        "@ayxg//Ayxg/QfAbv:Subst",
-        "@ayxg//Ayxg/QfAbv:SymbolicLabel",
-        "@ayxg//Ayxg/QfAbv:Update",
-        "@ayxg//Ayxg:LTS",
-        "@ayxg//Ayxg:STS",
     ],
+)
+
+lean_module(
+    name = "AngrDriver",
+    package_name = "wruh",
+    src = "AngrDriver.lean",
+    external = True,
+    legacy = True,
+    module_name = "Wruh.AngrDriver",
+    options = {"weak.linter.concreteInstances": False},
+    transitive_imports = True,
+    visibility = ["//visibility:public"],
+    worker = True,
+    deps = [
+        "//Wruh:FreshExtraction",
+        "//Wruh:FreshTransform",
+        "@ayxg//Ayxg/QfAbv:JsonCodec",
+    ],
+)
+
+lean_module(
+    name = "AngrDriverExamples",
+    package_name = "wruh",
+    src = "AngrDriverExamples.lean",
+    external = True,
+    legacy = True,
+    module_name = "Wruh.AngrDriverExamples",
+    options = {"weak.linter.concreteInstances": False},
+    transitive_imports = True,
+    visibility = ["//visibility:public"],
+    worker = True,
+    deps = [
+        "//Wruh:AngrDriver",
+    ],
+)
+
+lean_module(
+    name = "AngrMain",
+    package_name = "wruh",
+    src = "AngrMain.lean",
+    external = True,
+    legacy = True,
+    module_name = "Wruh.AngrMain",
+    options = {"weak.linter.concreteInstances": False},
+    transitive_imports = True,
+    visibility = ["//visibility:public"],
+    worker = True,
+    deps = [
+        "//Wruh:AngrDriver",
+    ],
+)
+
+lean_module(
+    name = "AyxgSymex",
+    package_name = "wruh",
+    src = "AyxgSymex.lean",
+    external = True,
+    legacy = True,
+    module_name = "Wruh.AyxgSymex",
+    options = {"weak.linter.concreteInstances": False},
+    transitive_imports = True,
+    visibility = ["//visibility:public"],
+    worker = True,
+    deps = [
+        "//Wruh:FreshExtraction",
+    ],
+)
+
+lean_module(
+    name = "FreshExtractionExamples",
+    package_name = "wruh",
+    src = "FreshExtractionExamples.lean",
+    external = True,
+    legacy = True,
+    module_name = "Wruh.FreshExtractionExamples",
+    options = {"weak.linter.concreteInstances": False},
+    transitive_imports = True,
+    visibility = ["//visibility:public"],
+    worker = True,
+    deps = [
+        "//Wruh:AyxgSymex",
+    ],
+)
+
+lean_module(
+    name = "FreshTransform",
+    package_name = "wruh",
+    src = "FreshTransform.lean",
+    external = True,
+    module_name = "Wruh.FreshTransform",
+    options = {"weak.linter.concreteInstances": False},
+    transitive_imports = True,
+    visibility = ["//visibility:public"],
+    worker = True,
+    deps = [
+        "//Wruh:Observation",
+        "@ayxg//Ayxg/QfAbv:ByteMemory",
+        "@ayxg//Ayxg/QfAbv:Step",
+    ],
+)
+
+lean_module(
+    name = "FreshTransformExamples",
+    package_name = "wruh",
+    src = "FreshTransformExamples.lean",
+    external = True,
+    legacy = True,
+    module_name = "Wruh.FreshTransformExamples",
+    options = {"weak.linter.concreteInstances": False},
+    transitive_imports = True,
+    visibility = ["//visibility:public"],
+    worker = True,
+    deps = [
+        "//Wruh:FreshTransform",
+    ],
+)
+
+lean_module(
+    name = "Observation",
+    package_name = "wruh",
+    src = "Observation.lean",
+    external = True,
+    module_name = "Wruh.Observation",
+    options = {"weak.linter.concreteInstances": False},
+    transitive_imports = True,
+    visibility = ["//visibility:public"],
+    worker = True,
+    deps = [
+        "@ayxg//Ayxg/QfAbv:LetChain",
+    ],
+)
+
+exports_files(
+    ["AngrMain.lean"],
+    visibility = ["//:__pkg__"],
 )

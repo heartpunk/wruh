@@ -1,53 +1,62 @@
-module(name = "wruh", version = "0.1.0")
+module(
+    name = "wruh",
+    version = "0.1.0",
+)
 
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_python", version = "2.5.1")
 bazel_dep(name = "ifrl", version = "0.1.0")
 git_override(
     module_name = "ifrl",
+    commit = "6bf398e37aa0c082fe7a981fe1a1419564ef4c15",
     remote = "https://github.com/heartpunk/ifrl.git",
-    commit = "2e558d94f918130a6456b6084563dbfa9d53f3ab",
 )
-
 
 python = use_extension("@rules_python//python/extensions:python.bzl", "python")
 python.defaults(python_version = "3.12")
 python.toolchain(python_version = "3.12")
 
 nix_python_runtime = use_repo_rule(
-    "@rules_python//python/local_toolchains:repos.bzl", "local_runtime_repo"
+    "@rules_python//python/local_toolchains:repos.bzl",
+    "local_runtime_repo",
 )
+
 nix_python_toolchains = use_repo_rule(
-    "@rules_python//python/local_toolchains:repos.bzl", "local_runtime_toolchains_repo"
+    "@rules_python//python/local_toolchains:repos.bzl",
+    "local_runtime_toolchains_repo",
 )
+
 nix_python_runtime(
     name = "nix_python_3_12",
     interpreter_path = "python3.12",
     on_failure = "fail",
 )
+
 nix_python_toolchains(
     name = "nix_python_toolchains",
     runtimes = ["nix_python_3_12"],
     target_compatible_with = {"nix_python_3_12": ["HOST_CONSTRAINTS"]},
 )
+
 register_toolchains("@nix_python_toolchains//:all")
 
 nix_native_deps = use_extension("@ifrl//bazel/wruh/tools:nix_native_deps.bzl", "nix_native_deps")
 use_repo(nix_native_deps, "nix_native_deps")
 
 angr_environment_repository = use_repo_rule("@ifrl//bazel/angr:repository.bzl", "angr_environment_repository")
-angr_environment_repository(name = "shared_angr")
 
+angr_environment_repository(name = "shared_angr")
 
 ayxg_python_repository = use_repo_rule(
     "//tools:nix_native_deps.bzl",
     "ayxg_python_repository",
 )
+
 ayxg_python_repository(name = "wruh_ayxg")
 
 bazel_dep(name = "ayxg", version = "0.1.0")
 git_override(
     module_name = "ayxg",
+    commit = "ff66170213f131cc21fbe5eb5727c2831688ce7e",
     remote = "https://github.com/heartpunk/ayxg.git",
-    commit = "6ea048bc3277376c6a4f5ccc0bc0f1cdc37499f1",
 )

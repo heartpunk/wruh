@@ -3,11 +3,10 @@ load("@rules_python//python:defs.bzl", "py_test")
 py_test(
     name = "python_tests",
     srcs = glob(["test_*.py"]) + ["pytest_main.py"],
-    main = "pytest_main.py",
     data = [
         "//:pytest.ini",
-        "//tests/fixtures/open-transfers:fixture_data",
         "//tests/fixtures/open-transfers:entry.c",
+        "//tests/fixtures/open-transfers:fixture_data",
         "//tests/fixtures/open-transfers:library.c",
         "@nix_native_deps//:libstdcxx",
     ],
@@ -16,6 +15,35 @@ py_test(
         "PYTHONNOUSERSITE": "1",
         "PYTHONSAFEPATH": "1",
     },
-    target_compatible_with = ["@platforms//os:linux", "@platforms//cpu:x86_64"],
-    deps = ["//extractor:test_runtime", "//tools:test_helpers", "@shared_angr//:pkg"],
+    main = "pytest_main.py",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    deps = [
+        "//extractor:test_runtime",
+        "//tools:test_helpers",
+        "@shared_angr//:pkg",
+    ],
+)
+
+py_test(
+    name = "lean_fault_edge_parity_test",
+    srcs = ["test_fault_edge_parity.py"],
+    data = [
+        "//:wruh-fresh",
+        "@nix_native_deps//:libstdcxx",
+    ],
+    env = {
+        "GHOT_LIBSTDCXX_RLOCATION": "$(rlocationpath @nix_native_deps//:libstdcxx)",
+        "PYTHONNOUSERSITE": "1",
+        "PYTHONSAFEPATH": "1",
+        "WRUH_LEAN_RLOCATION": "$(rlocationpath //:wruh-fresh)",
+    },
+    main = "test_fault_edge_parity.py",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    deps = ["//extractor:test_runtime"],
 )
