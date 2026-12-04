@@ -39,9 +39,10 @@ jobs:
           skipPush: true
       - name: Enable fleet cache reads
         if: github.repository == 'heartpunk/wruh' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ATTIC_CI_ENABLED == 'true'
-        uses: heartpunk/ifrl/.github/actions/fleet-cache-read@b182bc53fa7875d350cd491e51d93426ebcfd406
+        uses: heartpunk/ifrl/.github/actions/fleet-cache-read@0dbf02f40af9651f339b0f862fbfb8807d810943
         with:
-          read-url: ${{ vars.ATTIC_READ_URL }}
+          client-id: ${{ vars.ATTIC_TS_CLIENT_ID }}
+          audience: ${{ vars.ATTIC_TS_AUDIENCE }}
           public-key: ${{ vars.ATTIC_PUBLIC_KEY }}
       - name: Use HTTPS for public GitHub flake inputs
         run: |
