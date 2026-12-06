@@ -47,10 +47,12 @@ jobs:
           skipPush: true
       - name: Enable fleet cache reads
         if: github.repository == 'heartpunk/wruh' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ATTIC_CI_ENABLED == 'true'
-        uses: heartpunk/ifrl/.github/actions/fleet-cache-read@0dbf02f40af9651f339b0f862fbfb8807d810943
+        uses: heartpunk/ifrl/.github/actions/fleet-cache-read@fbb2e9809840d6d1631d96e37d6007da584e052c
         with:
           client-id: ${{ vars.ATTIC_TS_CLIENT_ID }}
           audience: ${{ vars.ATTIC_TS_AUDIENCE }}
+          cache-url: ${{ vars.ATTIC_FLEET_URL }}
+          fleet-public-key: ${{ vars.ATTIC_FLEET_PUBLIC_KEY }}
           public-key: ${{ vars.ATTIC_PUBLIC_KEY }}
       - name: Use HTTPS for public GitHub flake inputs
         run: |
@@ -85,9 +87,10 @@ jobs:
           nix develop --no-write-lock-file --command bash -c 'export PYTHONPATH="$GITHUB_WORKSPACE${PYTHONPATH:+:$PYTHONPATH}"; exec python3 -m pytest tests -v'
       - name: Publish Nix closures
         if: github.repository == 'heartpunk/wruh' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ATTIC_CI_ENABLED == 'true'
-        uses: heartpunk/ifrl/.github/actions/fleet-cache-publish@0dbf02f40af9651f339b0f862fbfb8807d810943
+        uses: heartpunk/ifrl/.github/actions/fleet-cache-publish@fbb2e9809840d6d1631d96e37d6007da584e052c
         with:
           roots-directory: ${{ runner.temp }}/fleet-roots
-          attic-token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          cache-url: ${{ vars.ATTIC_FLEET_URL }}
+          attic-token: ${{ secrets.ATTIC_FLEET_PUSH_TOKEN }}
           cachix-name: wruh
           cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
