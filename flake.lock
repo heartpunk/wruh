@@ -2,7 +2,6 @@
   "nodes": {
     "ayxg": {
       "inputs": {
-        "floatlib-src": "floatlib-src",
         "ifrl": [
           "ifrl"
         ],
@@ -18,11 +17,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796270061,
-        "narHash": "sha256-/9ACIKXoOCjUoNz0lgudHzd38BnaYp3wBVwWLy5SIlQ=",
+        "lastModified": 1796348535,
+        "narHash": "sha256-FYIaEdyny/VsTVE7+eKum3RDtW3O0VrNNXiWs5q1hak=",
         "owner": "heartpunk",
         "repo": "ayxg",
-        "rev": "f255cf18e8127a5ab96ff20523b7d15d08ffa55c",
+        "rev": "c03dd2131f33d550095a13de626ec5b3369d9efa",
         "type": "github"
       },
       "original": {
@@ -84,23 +83,6 @@
         "type": "github"
       }
     },
-    "floatlib-src": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1795809311,
-        "narHash": "sha256-+PTpyxcWIqLGCcvrQws7i/S7tRJe6+7ReARf9mduz9g=",
-        "owner": "lean-dojo",
-        "repo": "FloatLib",
-        "rev": "7835e85cafd3cc9af7ebfe194fa36c51f5e7a97c",
-        "type": "github"
-      },
-      "original": {
-        "owner": "lean-dojo",
-        "ref": "main",
-        "repo": "FloatLib",
-        "type": "github"
-      }
-    },
     "ifrl": {
       "inputs": {
         "cosmic-ray-src": "cosmic-ray-src",
@@ -110,11 +92,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1796264602,
-        "narHash": "sha256-f2IjjI2D2p2U6ZwrQyw3/nQzZjn9131qLyfm2sAeW6c=",
+        "lastModified": 1796347640,
+        "narHash": "sha256-2AFggRs1VT5mYui0TtlCEsFr1IbwibbX9hhqJ/aRwqM=",
         "owner": "heartpunk",
         "repo": "ifrl",
-        "rev": "2e558d94f918130a6456b6084563dbfa9d53f3ab",
+        "rev": "6bf398e37aa0c082fe7a981fe1a1419564ef4c15",
         "type": "github"
       },
       "original": {
