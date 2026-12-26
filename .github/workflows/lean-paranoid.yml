@@ -1,0 +1,55 @@
+name: Lean paranoid replay
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  ELAN_TOOLCHAIN: leanprover/lean4:v4.36.0
+  LEAN_NUM_THREADS: 2
+
+jobs:
+  paranoid:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          test "$(cat lean-toolchain)" = "$ELAN_TOOLCHAIN"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o elan.tar.gz https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz
+          echo "797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4  elan.tar.gz" | sha256sum -c
+          tar xzf elan.tar.gz
+          ./elan-init -y --no-modify-path --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$ELAN_TOOLCHAIN"
+      - name: Prepare Bubblewrap
+        run: |
+          if ! command -v bwrap; then
+            sudo apt-get update
+            sudo apt-get install -y bubblewrap
+          fi
+          if ! bwrap --ro-bind / / true; then
+            # Permit user namespaces for Bubblewrap alone on AppArmor runners.
+            sudo apparmor_parser -r <<'PROFILE'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile bwrap /usr/bin/bwrap flags=(unconfined) {
+            userns,
+          }
+          PROFILE
+          fi
+          bwrap --ro-bind / / true
+      - name: Fetch Mathlib cache
+        run: |
+          lake exe cache get
+          git diff --exit-code -- lake-manifest.json
+      - name: Replay Wruh and wruh-fresh
+        run: lake check --paranoid
