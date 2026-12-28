@@ -1,0 +1,29 @@
+name: Lean paranoid replay
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  paranoid:
+    uses: heartpunk/ifrl/.github/workflows/lean-paranoid.yml@4cd714fcb26d36809160f17f4c54326cf96f22c9
+    with:
+      mathlib-cache: true
+
+  gate:
+    name: Paranoid gate
+    if: always()
+    needs: [paranoid]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require complete parity for every default target
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -e 'length == 1 and all(.[]; .result == "success" and .outputs.verified == "true")' <<< "$RESULTS"
