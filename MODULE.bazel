@@ -57,6 +57,6 @@ ayxg_python_repository(name = "wruh_ayxg")
 bazel_dep(name = "ayxg", version = "0.1.0")
 git_override(
     module_name = "ayxg",
-    commit = "ff66170213f131cc21fbe5eb5727c2831688ce7e",
+    commit = "a9f5cfae3b2004d1d429d0c8b0cd863d3531c522",
     remote = "https://github.com/heartpunk/ayxg.git",
 )
