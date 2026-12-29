@@ -9,13 +9,13 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--artifact", type=Path, required=True)
     parser.add_argument("--objects", type=Path, help="explicit object-set JSON paths and base addresses")
     parser.add_argument("--strict-deps", action="store_true",
-                        help="fail before extraction when an enumerable ELF dependency is missing")
+                        help="fail before extraction when an enumerable dependency is missing")
     parser.add_argument("--library-dir", type=Path, action="append", default=[],
                         help="additional ELF search directory (repeatable)")
     parser.add_argument("--runtime-file", type=Path, action="append",
-                        help="restrict resolution to the supplied ELF files (repeatable)")
+                        help="restrict resolution to the supplied images (repeatable)")
     parser.add_argument("--runtime-manifest", type=Path,
-                        help="bind original runtime paths to declared ELF inputs by SHA-256")
+                        help="bind original runtime paths to declared runtime inputs by SHA-256")
     parser.add_argument("--closed-runtime", action="store_true",
                         help="disable filesystem search even for an empty runtime file set")
     parser.add_argument("--root-only", action="store_true",

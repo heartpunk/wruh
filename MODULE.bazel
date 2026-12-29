@@ -50,7 +50,7 @@ bazel_dep(name = "equanimity", version = "0.1.0")
 git_override(
     module_name = "equanimity",
     remote = "https://github.com/heartpunk/equanimity.git",
-    commit = "b2f116f317304a70c16d09c543ef81275498003b",
+    commit = "27f13ffe8a92423dc3542f6c9afecdd1cc38e7b2",
 )
 git_override(
     module_name = "ayxg",

@@ -37,7 +37,7 @@ class InstructionInventoryTest(unittest.TestCase):
             {"address": 0x2000, "size": 3, "bytes": "909090", "executable": True},
             {"address": 0x3000, "size": 1, "bytes": "90", "executable": False},
         ]}
-        session = Session(None, SimpleNamespace(loaded_image={"objects": [obj]}))
+        session = Session(None, SimpleNamespace(architecture={"name": "AMD64"}, loaded_image={"objects": [obj]}))
         result = session.inventory([Interval(0x2001, 0x2002)])
         self.assertEqual([item.address for item in result.decoded], [0x2000, 0x2002])
         self.assertEqual(result.unexamined, ())

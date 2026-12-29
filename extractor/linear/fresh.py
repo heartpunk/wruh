@@ -137,7 +137,7 @@ def linear_site_records(inventory: Inventory, *, chunk_size: int, seed: int) -> 
                 StaticOccurrenceId(instruction.address),
                 DecodedInstructionEvidence(
                     image_sha256=digest, canonical_address=instruction.address,
-                    instruction_bytes=instruction.data.hex(), architecture="AMD64",
+                    instruction_bytes=instruction.data.hex(), architecture=instruction.architecture,
                     decode_mode=mode,
                     instruction_identity=f"{instruction.mnemonic} {instruction.operands}".strip(),
                     object_offset=offset,
