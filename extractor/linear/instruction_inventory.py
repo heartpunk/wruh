@@ -2,7 +2,7 @@
 
 The caller supplies selected byte spans and explicit data intervals. Decoding is
 completed before work is partitioned so that a chunk boundary cannot invent an
-x86 instruction boundary.
+instruction boundary.
 """
 from __future__ import annotations
 
@@ -11,6 +11,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import pairwise
 from typing import Any
+
+
+def decode_mode(architecture: str) -> str:
+    if architecture == "AARCH64":
+        return "a64"
+    if architecture == "AMD64":
+        return "long64"
+    raise ValueError(f"unsupported instruction architecture: {architecture}")
 
 
 @dataclass(frozen=True)
@@ -33,12 +41,13 @@ class Instruction:
     operands: str
     image_sha256: str | None = None
     mapped_base: int | None = None
+    architecture: str = "AMD64"
 
     @property
     def site_key(self) -> tuple[str, int, str]:
         if self.image_sha256 is None or self.mapped_base is None:
             raise ValueError("instruction has no backing-object identity")
-        return (self.image_sha256, self.address - self.mapped_base, "long64")
+        return (self.image_sha256, self.address - self.mapped_base, decode_mode(self.architecture))
 
 
 @dataclass(frozen=True)
@@ -54,14 +63,15 @@ class Inventory:
     unexamined: tuple[Interval, ...]
 
 
-def inventory(spans: Iterable[Span], data_intervals: Iterable[Interval], decoder: Any) -> Inventory:
+def inventory(spans: Iterable[Span], data_intervals: Iterable[Interval], decoder: Any, *,
+              architecture: str = "AMD64") -> Inventory:
     """Decode selected spans, recording failures and explicitly excluded data.
 
-    Intervals are half-open. An undecodable byte is examined but unresolved. The remainder of that
-    contiguous code span is unexamined because its next instruction boundary
-    is unknown. Excluded data is never passed to the decoder, including as
-    part of an instruction crossing its boundary.
+    Intervals are half-open. After an undecodable A64 word we can resume
+    at the next aligned word. On x86 the next boundary is unknown. Excluded
+    data is never passed to the decoder.
     """
+    fixed = decode_mode(architecture) == "a64"
     spans = tuple(sorted(spans, key=lambda span: span.address))
     exclusions = tuple(sorted(data_intervals, key=lambda item: item.start))
     if any((span.image_sha256 is None) != (span.mapped_base is None) for span in spans):
@@ -91,9 +101,18 @@ def inventory(spans: Iterable[Span], data_intervals: Iterable[Interval], decoder
                 boundary = max(cursor, excluded.start)
             while cursor < boundary:
                 offset = cursor - span.address
-                code = span.data[offset:min(offset + 15, boundary - span.address)]
+                if fixed and (cursor % 4 or cursor + 4 > boundary):
+                    end = min(boundary, (cursor & ~3) + 4)
+                    unresolved.append(Interval(cursor, end))
+                    cursor = end
+                    continue
+                code = span.data[offset:min(offset + (4 if fixed else 15), boundary - span.address)]
                 instruction = next(iter(decoder.disasm(code, cursor, count=1)), None)
                 if instruction is None:
+                    if fixed:
+                        unresolved.append(Interval(cursor, cursor + 4))
+                        cursor += 4
+                        continue
                     unresolved.append(Interval(cursor, cursor + 1))
                     cursor += 1
                     if cursor < boundary:
@@ -101,11 +120,11 @@ def inventory(spans: Iterable[Span], data_intervals: Iterable[Interval], decoder
                         cursor = boundary
                     break
                 size = instruction.size
-                if (instruction.address != cursor or size <= 0 or size > len(code)
+                if (instruction.address != cursor or (fixed and size != 4) or size <= 0 or size > len(code)
                         or bytes(instruction.bytes) != code[:size]):
                     raise ValueError("decoder returned an invalid instruction")
                 decoded.append(Instruction(cursor, bytes(instruction.bytes), instruction.mnemonic, instruction.op_str,
-                                           span.image_sha256, span.mapped_base))
+                                           span.image_sha256, span.mapped_base, architecture))
                 cursor += size
             if excluded.start >= span.end:
                 break

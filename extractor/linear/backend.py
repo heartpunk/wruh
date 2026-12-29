@@ -6,7 +6,7 @@ from pathlib import Path
 
 import archinfo
 from ayxg.expr import UnsupportedTheoryError, free_references
-from equanimity import Equanimity, Image, LoadRequest, StepResult, UnsupportedInstructionError
+from equanimity import Equanimity, Image, LoadRequest, StepResult, UnsupportedInstructionError, instruction_ranges
 from equanimity._state import Amd64AdapterError
 
 from extractor.linear.instruction_inventory import Interval, Inventory, Span, inventory
@@ -83,14 +83,17 @@ class Session:
         return result
 
     def inventory(self, exclusions: list[Interval], root: Path | None = None) -> Inventory:
-        spans = [
-            Span(segment["address"], bytes.fromhex(segment["bytes"]),
-                 obj["sha256"], obj["mapped_base"])
-            for obj in self.image.loaded_image["objects"]
-            if root is None or Path(obj["path"]).resolve() == root.resolve()
-            for segment in obj["segments"]
-            if segment["executable"] and segment["size"]
-        ]
+        spans = []
+        name = self.image.architecture["name"]
+        for obj in self.image.loaded_image["objects"]:
+            if root is not None and Path(obj["path"]).resolve() != root.resolve():
+                continue
+            for start, end in instruction_ranges(obj):
+                segment = next(s for s in obj["segments"]
+                               if s["address"] <= start < end <= s["address"] + s["size"])
+                offset = start - segment["address"]
+                data = bytes.fromhex(segment["bytes"][2 * offset:2 * (offset + end - start)])
+                spans.append(Span(start, data, obj["sha256"], obj["mapped_base"]))
         if not spans:
             raise ValueError("no executable segments in the loaded object set")
-        return inventory(spans, exclusions, archinfo.ArchAMD64().capstone)
+        return inventory(spans, exclusions, archinfo.arch_from_id(name).capstone, architecture=name)

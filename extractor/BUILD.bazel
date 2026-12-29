@@ -53,3 +53,12 @@ py_binary(
     visibility = ["//visibility:public"],
     deps = [":linear_runtime"],
 )
+
+py_binary(
+    name = "prepare_catalog",
+    srcs = ["linear/shard_selector.py"],
+    main = "linear/shard_selector.py",
+    data = ["@nix_native_deps//:libstdcxx"],
+    visibility = ["//visibility:public"],
+    deps = [":linear_runtime"],
+)

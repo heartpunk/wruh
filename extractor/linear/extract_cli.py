@@ -16,7 +16,7 @@ def main() -> int:
     # Delay importing the extraction stack so --help works without its runtime.
     add_arguments(parser)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--selector", type=Path, help="extract a validated stock ELF shard")
+    parser.add_argument("--selector", type=Path, help="extract a validated image shard")
     parser.add_argument("--shard-manifest", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--bind-catalog", type=Path, help="bind selection metadata to this process load")
     parser.add_argument("--load-manifest", type=Path, help="require this prepared load identity")

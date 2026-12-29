@@ -1,4 +1,4 @@
-"""Prepare and validate object-relative extraction selectors for the stock ELF."""
+"""Prepare and validate object-relative extraction selectors for the loaded image."""
 
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ SELECTOR_SCHEMA = "wruh-fresh-selector-v1"
 def validate_selector(selector, image, digest):
     from dataclasses import replace
     import archinfo
+    from equanimity import instruction_ranges
+    from extractor.linear.instruction_inventory import decode_mode
     from extractor.linear.artifact import DecodedInstructionEvidence, Occurrence, StaticOccurrenceId
 
     if set(selector) != {"schema", "image_sha256", "start", "end", "occurrences"}:
@@ -27,7 +29,10 @@ def validate_selector(selector, image, digest):
     snapshot = image.loaded_image
     obj, = [o for o in snapshot["objects"] if o["sha256"] == digest]
     original_base = selector["occurrences"][0]["origin"]["mapped_base"]
-    decoder = archinfo.ArchAMD64().capstone
+    name = image.architecture["name"]
+    mode = decode_mode(name)
+    decoder = archinfo.arch_from_id(name).capstone
+    ranges = tuple(instruction_ranges(obj))
     segments = [
         (segment["address"], bytes.fromhex(segment["bytes"]))
         for segment in obj["segments"] if segment["executable"]
@@ -40,7 +45,7 @@ def validate_selector(selector, image, digest):
         if (not isinstance(origin, DecodedInstructionEvidence)
                 or origin.image_sha256 != digest
                 or origin.mapped_base != original_base
-                or origin.architecture != "AMD64" or origin.decode_mode != "long64"
+                or origin.architecture != name or origin.decode_mode != mode
                 or origin.object_offset is None or not start <= origin.object_offset < end
                 or occurrence.id.value != origin.source or origin.source < previous_end):
             raise ValueError("invalid selector occurrence")
@@ -55,6 +60,10 @@ def validate_selector(selector, image, digest):
             origin = replace(origin, canonical_address=address, mapped_base=obj["mapped_base"],
                              instruction_identity=f"{insn.mnemonic} {insn.op_str}".strip())
             occurrence = Occurrence(StaticOccurrenceId(address), origin)
+        if mode == "a64" and (origin.source % 4 or len(code) != 4):
+            raise ValueError("invalid A64 instruction boundary")
+        if not any(lo <= origin.source < origin.source + len(code) <= hi for lo, hi in ranges):
+            raise ValueError("selector occurrence outside instruction ranges")
         if not 1 <= len(code) <= 15 or not any(
             address <= origin.source
             and data[origin.source - address:origin.source - address + len(code)] == code
@@ -86,7 +95,9 @@ def prepare_catalog(args):
         raise ValueError("extraction scope contains no decoded instructions")
 
     directory = args.catalog
-    directory.mkdir()
+    directory.mkdir(exist_ok=True)
+    if any(directory.iterdir()):
+        raise ValueError("catalog destination must be empty")
     selectors = []
     ranges = []
     for start, occurrences in sorted(jobs.items()):
@@ -102,7 +113,8 @@ def prepare_catalog(args):
     write_catalog(directory, {
         "image_sha256": digest, "loaded_image": session.image.loaded_image, "inventory": report,
     }, ranges)
-    (directory / f"{args.catalog_name}.elf").write_bytes(args.artifact.read_bytes())
+    filename = "image.macho" if args.catalog_name == "macho" else f"{args.catalog_name}.elf"
+    (directory / filename).write_bytes(args.artifact.read_bytes())
     # A standalone Lua catalog is also a hermetic Bazel runtime provider.
     # QEMU libraries instead share the process manifest and existing ELF targets.
     if args.catalog_name == "lua":
@@ -124,7 +136,7 @@ def prepare_catalog(args):
         (directory / "runtime.json").write_text(json.dumps({"libraries": libraries}))
     (directory / "BUILD.bazel").write_text(
         'filegroup(name = "runtime", srcs = glob(["runtime/*/*"], allow_empty = True), visibility = ["//visibility:public"])\n'
-        f'exports_files(glob(["*.json"]) + ["{args.catalog_name}.elf", "jobs.bzl", "metadata.car"], visibility = ["//visibility:public"])\n'
+        f'exports_files(glob(["*.json"]) + ["{filename}", "jobs.bzl", "metadata.car"], visibility = ["//visibility:public"])\n'
     )
     (directory / "MODULE.bazel").write_text(f'module(name = "wruh_{args.catalog_name}_catalog")\n')
 
@@ -137,7 +149,7 @@ def main():
     add_arguments(parser)
     parser.add_argument("--settings", type=Path, required=True)
     parser.add_argument("--catalog", type=Path, required=True)
-    parser.add_argument("--catalog-name", choices=("lua", "qemu"), default="lua")
+    parser.add_argument("--catalog-name", choices=("lua", "qemu", "macho"), default="lua")
     args = parser.parse_args()
     if args.scope_bytes is not None:
         parser.error("catalog uses the declared scope setting")
