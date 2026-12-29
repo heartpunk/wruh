@@ -7,7 +7,7 @@ namespace Wruh.FreshExtraction
 
 open Ayxg Ayxg.QfAbv Ayxg.LTS.QfAbv
 
-variable {P E : Type} {Γ : Ctx} [FPInterpretation]
+variable {P : Type u} {E : Type} {Γ : Ctx} [FPInterpretation]
 
 public abbrev TaggedSuccessor (Edge : Type) (Γ : Ctx) :=
   SymbolicTransitionSystem.SymbolicSuccessor Edge Γ Γ
@@ -15,9 +15,9 @@ public abbrev TaggedSuccessor (Edge : Type) (Γ : Ctx) :=
 /-- A whole-program symbolic executor paired with its independently specified
 source-indexed reference STS. The symbolic output keeps the source edge label
 and the complete composed QF_ABV step together. -/
-public structure Adapter (Program Edge : Type) (Γ : Ctx) where
+public structure Adapter (Program : Type u) (Edge : Type) (Γ : Ctx) where
   reference : Program → SymbolicTransitionSystem Unit Γ Edge
-  symex : Program → QFAbvAdapter Γ Γ → List (TaggedSuccessor Edge Γ)
+  symex : Program → QFAbvAdapter Γ Γ → Enumeration (TaggedSuccessor Edge Γ)
 
 /-- Exact labelled symex law. For each particular label and complete target
 configuration, a returned successor with that label denotes exactly the

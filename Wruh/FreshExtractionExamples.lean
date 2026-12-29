@@ -26,15 +26,21 @@ private def secondEdge : NamedEdge registers := ⟨23, swap⟩
 
 private def model : SymbolicTransitionSystem Unit registers (NamedEdge registers) where
   edgeSemantics := namedEdgeSemantics
-  transAt := fun _ => [firstEdge, secondEdge]
+  transAt := fun _ => Enumeration.ofList [firstEdge, secondEdge]
+
+omit [FPInterpretation] in
+private theorem model_edges :
+    ((model.transAt ()).observe 2).1 = [firstEdge, secondEdge] :=
+  congrArg Prod.fst (Ayxg.Enumeration.observe_list [firstEdge, secondEdge])
 
 /-- The extracted step retains the complete simultaneous update. -/
 example (x y : BitVec 8) :
-    (((extract (adapter registers) model).transAt ())[0]'(by
-      simp [extract, adapter, SymbolicTransitionSystem.ofSymbolicSuccessors]
-      rw [SymbolicTransitionSystem.symbolicStep_length]
-      simp [model])).step.update.eval
-      (.cons x (.cons y .nil)) = .cons y (.cons x .nil) := rfl
+    (let outputs := ((extract (adapter registers) model).transAt ()).observe 2
+     outputs.1.map (fun e => e.step.update.eval (.cons x (.cons y .nil)))) =
+      [.cons y (.cons x .nil), .cons y (.cons x .nil)] := by
+  simp only [extract, adapter, SymbolicTransitionSystem.ofSymbolicSuccessors,
+    SymbolicTransitionSystem.symbolicStep, Enumeration.observe_map, model_edges]
+  rfl
 
 /-- These edges have the same guard and update but distinct IDs. Extraction
 must retain both exact labels. -/
@@ -55,5 +61,16 @@ one-step labeled relation. -/
 example : IsLabelledBisimulation
     (extract (adapter registers) model).toLTS model.toLTS
       (fun successor edge => successor.edge = edge) Eq := bisimilar model
+
+-- An endless source must yield labelled successors without materializing
+-- the source or forcing later edges. Both labels carry the same update.
+private def endless := { model with
+  transAt := fun _ => Enumeration.ofIter
+    ((Std.Iter.repeat Bool.not false).map fun (flag : Bool) =>
+      if flag then secondEdge else firstEdge) }
+
+#guard (((extract (adapter registers) endless).transAt ()).observe 5).1.map
+    (fun s => s.edge.id) == [17, 23, 17, 23, 17]
+#print axioms Wruh.AyxgSymex.bisimilar
 
 end Wruh.FreshExtractionExamples

@@ -74,7 +74,6 @@ lean_module(
     package_name = "wruh",
     src = "AyxgSymex.lean",
     external = True,
-    legacy = True,
     module_name = "Wruh.AyxgSymex",
     options = {"weak.linter.concreteInstances": False},
     transitive_imports = True,
