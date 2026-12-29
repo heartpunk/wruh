@@ -1,5 +1,8 @@
-import Wruh.FreshExtraction
+module
 
+public import Wruh.FreshExtraction
+
+@[expose] public section
 namespace Wruh.AyxgSymex
 
 open Ayxg.QfAbv Ayxg.LTS.QfAbv Wruh.FreshExtraction
