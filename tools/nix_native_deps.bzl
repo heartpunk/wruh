@@ -79,3 +79,28 @@ ayxg_python_repository = repository_rule(
     environ = [_AYXG_SOURCE_ENV],
     local = True,
 )
+
+
+def _equanimity_repository_impl(ctx):
+    imports = ["."]
+    for i, path in enumerate(ctx.getenv("WRUH_ASPECTLIB_PATH", "").split(":")):
+        if not path.startswith("/nix/store/"):
+            fail("WRUH_ASPECTLIB_PATH must contain pinned Python package directories")
+        name = "extra{}".format(i)
+        ctx.symlink(ctx.path(path), name)
+        imports.append(name)
+    ctx.file("BUILD.bazel", """load("@rules_python//python:defs.bzl", "py_library")
+py_library(
+    name = "extras",
+    srcs = glob(["extra*/**/*.py"]),
+    imports = %s,
+    visibility = ["//visibility:public"],
+)
+""" % repr(imports))
+
+
+equanimity_repository = repository_rule(
+    implementation = _equanimity_repository_impl,
+    configure = True,
+    local = True,
+)

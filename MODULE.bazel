@@ -46,8 +46,16 @@ ayxg_python_repository = use_repo_rule(
 ayxg_python_repository(name = "wruh_ayxg")
 
 bazel_dep(name = "ayxg", version = "0.1.0")
+bazel_dep(name = "equanimity", version = "0.1.0")
+git_override(
+    module_name = "equanimity",
+    remote = "https://github.com/heartpunk/equanimity.git",
+    commit = "b2f116f317304a70c16d09c543ef81275498003b",
+)
 git_override(
     module_name = "ayxg",
     remote = "https://github.com/heartpunk/ayxg.git",
-    commit = "6ea048bc3277376c6a4f5ccc0bc0f1cdc37499f1",
+    commit = "0d9d06fc53ddc1e15a1329038d4845779fc3378a",
 )
+equanimity_repository = use_repo_rule("//tools:nix_native_deps.bzl", "equanimity_repository")
+equanimity_repository(name = "wruh_equanimity")

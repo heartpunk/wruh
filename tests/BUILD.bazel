@@ -19,3 +19,17 @@ py_test(
     target_compatible_with = ["@platforms//os:linux", "@platforms//cpu:x86_64"],
     deps = ["//extractor:test_runtime", "//tools:test_helpers", "@shared_angr//:pkg"],
 )
+
+py_test(
+    name = "linear_tests",
+    srcs = glob(["linear/test_*.py"]) + ["pytest_main.py"],
+    main = "pytest_main.py",
+    data = ["//:pytest.ini", "@nix_native_deps//:libstdcxx"],
+    env = {
+        "GHOT_LIBSTDCXX_RLOCATION": "$(rlocationpath @nix_native_deps//:libstdcxx)",
+        "PYTHONNOUSERSITE": "1",
+        "PYTHONSAFEPATH": "1",
+    },
+    target_compatible_with = ["@platforms//os:linux", "@platforms//cpu:x86_64"],
+    deps = ["//extractor:linear_runtime"],
+)

@@ -1,4 +1,4 @@
-load("@rules_python//python:defs.bzl", "py_library", "py_test")
+load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
 
 package(default_visibility = ["//visibility:private"])
 
@@ -22,4 +22,34 @@ py_test(
     },
     deps = ["@shared_angr//:pkg"],
     target_compatible_with = ["@platforms//os:linux", "@platforms//cpu:x86_64"],
+)
+
+# The linear extractor coexists with the existing CFG API.
+py_library(
+    name = "linear_runtime",
+    srcs = glob(["linear/*.py"]) + ["native_runtime.py", "runtime_trace.py"],
+    visibility = ["//tests:__pkg__"],
+    deps = [
+        "@ayxg//:cbor_codec",
+        "@equanimity//equanimity:backend_sources",
+        "@shared_angr//:pkg",
+        "@wruh_equanimity//:extras",
+    ],
+)
+
+py_binary(
+    name = "fresh_extract",
+    srcs = ["linear/extract_cli.py"],
+    main = "linear/extract_cli.py",
+    data = ["@nix_native_deps//:libstdcxx"],
+    visibility = ["//visibility:public"],
+    deps = [":linear_runtime"],
+)
+
+py_binary(
+    name = "merge_fresh",
+    srcs = ["linear/shard_bundle.py"],
+    main = "linear/shard_bundle.py",
+    visibility = ["//visibility:public"],
+    deps = [":linear_runtime"],
 )
