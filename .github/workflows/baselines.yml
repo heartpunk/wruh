@@ -1,6 +1,7 @@
 name: Suite CI baselines
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
   workflow_dispatch:
@@ -10,8 +11,23 @@ permissions:
   contents: read
 jobs:
   baselines:
-    uses: heartpunk/ifrl/.github/workflows/suite-baselines.yml@main
+    uses: heartpunk/ifrl/.github/workflows/suite-baselines.yml@5f67049576962b25e664515a1b1db4b8dc6eeb24
     with:
-      baseline-ref: main
+      baseline-ref: 5f67049576962b25e664515a1b1db4b8dc6eeb24
       python-nix-shell: '.'
-      lean-nix-shell: ''
+      lean-nix-shell: '.'
+      bazel: true
+      python-bazel: true
+    secrets:
+      BUILDBUDDY_API_KEY: >-
+        ${{ vars.IFRL_BUILDBUDDY_MODE != 'local' &&
+            github.repository_owner == 'heartpunk' && github.repository == 'heartpunk/wruh' &&
+            github.event.repository.owner.id == 114833 && github.event.repository.id == 1419320013 &&
+            github.event.repository.full_name == github.repository &&
+            github.actor && github.actor != 'dependabot[bot]' &&
+            ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+             (github.event_name == 'pull_request' &&
+              github.event.pull_request.head.repo.id == github.event.repository.id &&
+              github.event.pull_request.head.repo.full_name == github.repository &&
+              github.event.pull_request.user.login && github.event.pull_request.user.login != 'dependabot[bot]')) &&
+            secrets.BUILDBUDDY_API_KEY || '' }}

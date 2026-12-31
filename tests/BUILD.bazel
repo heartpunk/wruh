@@ -5,11 +5,20 @@ py_test(
     srcs = glob(["test_*.py"]) + ["pytest_main.py"],
     data = [
         "//:pytest.ini",
+        "//:python_ci_inputs",
         "//tests/fixtures/open-transfers:entry.c",
         "//tests/fixtures/open-transfers:fixture_data",
         "//tests/fixtures/open-transfers:library.c",
         "@nix_native_deps//:libstdcxx",
-    ],
+    ] + glob(
+        [
+            "fixtures/apache-httpd-2.4.69/*.bin",
+            "fixtures/apache-httpd-2.4.69/*.json",
+            "fixtures/apache-httpd-2.4.69/LICENSE",
+            "fixtures/apache-httpd-2.4.69/NOTICE",
+        ],
+        allow_empty = False,
+    ),
     env = {
         "GHOT_LIBSTDCXX_RLOCATION": "$(rlocationpath @nix_native_deps//:libstdcxx)",
         "PYTHONNOUSERSITE": "1",

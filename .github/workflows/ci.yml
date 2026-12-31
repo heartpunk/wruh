@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
 
@@ -13,49 +14,89 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+
+  # Require exactly the expected job, including its completed checks.
   checks:
-    permissions:
-      contents: read
-      id-token: write
+    needs: [environment, fleet-cache]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify the selected Nix job
+        env:
+          CACHE_PUSH: ${{ github.repository == 'heartpunk/wruh' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ATTIC_CI_ENABLED == 'true' }}
+          READ_RESULT: ${{ needs.environment.result }}
+          READ_VERIFIED: ${{ needs.environment.outputs.verified }}
+          CACHE_RESULT: ${{ needs.fleet-cache.result }}
+          CACHE_VERIFIED: ${{ needs.fleet-cache.outputs.verified }}
+        run: |
+          case "$CACHE_PUSH" in
+            true)
+              test "$READ_RESULT" = skipped
+              test "$CACHE_RESULT" = success
+              test "$CACHE_VERIFIED" = true
+              ;;
+            false)
+              test "$READ_RESULT" = success
+              test "$READ_VERIFIED" = true
+              test "$CACHE_RESULT" = skipped
+              ;;
+            *) exit 1 ;;
+          esac
+
+  # The runner gets a job-wide OIDC token only on an enabled, trusted main push.
+  environment:
+    if: ${{ !(github.repository == 'heartpunk/wruh' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ATTIC_CI_ENABLED == 'true') }}
+    outputs:
+      verified: ${{ steps.complete.outputs.verified }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check Nix and Bazel use the same AYXG revision
+      - &check-ayxg
+        name: Check Nix and Bazel use the same AYXG revision
         run: |
           revision=$(jq -r '.nodes.ayxg.locked.rev' flake.lock)
           grep -F 'commit = "'"$revision"'"' MODULE.bazel
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - &install-nix
+        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
         with:
           github_access_token: ${{ github.token }}
           extra_nix_config: |
             accept-flake-config = true
-      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+      - &public-cache
+        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
         with:
           name: wruh
           extraPullNames: ifrl,ayxg
           skipPush: true
-      - name: Enable fleet cache reads
+      - &attic-read
+        name: Enable fleet cache reads
         if: github.repository == 'heartpunk/wruh' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ATTIC_CI_ENABLED == 'true'
         uses: heartpunk/ifrl/.github/actions/fleet-cache-read@0dbf02f40af9651f339b0f862fbfb8807d810943
         with:
           client-id: ${{ vars.ATTIC_TS_CLIENT_ID }}
           audience: ${{ vars.ATTIC_TS_AUDIENCE }}
           public-key: ${{ vars.ATTIC_PUBLIC_KEY }}
-      - name: Use HTTPS for public GitHub flake inputs
+      - &github-https
+        name: Use HTTPS for public GitHub flake inputs
         run: |
           git config --global --add url.https://github.com/.insteadOf ssh://git@github.com/
           git config --global --add url.https://github.com/.insteadOf git@github.com:
-      - name: Build the pinned development shell
+      - &shell
+        name: Build the pinned development shell
         run: |
           mkdir -p "$RUNNER_TEMP/fleet-roots"
           nix develop --profile "$RUNNER_TEMP/fleet-roots/default" --no-write-lock-file --command true
-      - name: Check Python source syntax
+      - &syntax
+        name: Check Python source syntax
         run: python3 -m compileall -q extractor tools
 
-      - name: Build pinned Apache binary for SIGTRAP regression
+      - &apache
+        name: Build pinned Apache binary for SIGTRAP regression
         run: |
           set -euo pipefail
           apache_outputs="$(nix build --profile "$RUNNER_TEMP/fleet-roots/apache" --no-link \
@@ -71,34 +112,42 @@ jobs:
           fi
           printf 'WRUH_APACHE_HTTPD=%s\n' "$apache_binary" >> "$GITHUB_ENV"
 
-      - name: Run Python tests in the pinned development shell
+      - &sigtrap
+        name: Run the pinned Apache SIGTRAP case outside the hermetic test bundle
         run: |
-          # shellcheck disable=SC2016
-          nix develop --no-write-lock-file --command bash -c 'export PYTHONPATH="$GITHUB_WORKSPACE${PYTHONPATH:+:$PYTHONPATH}"; exec python3 -m pytest tests -v'
-      - name: Check out the shared IFRL Bazel profile
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: heartpunk/ifrl
-          ref: 6bf398e37aa0c082fe7a981fe1a1419564ef4c15
-          path: .ifrl-ci
-          sparse-checkout: |
-            bazel/buildbuddy.bazelrc
-            ci/bazel-lean.sh
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Run the Lean graph and checks on BuildBuddy
-        env:
-          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
-          TRUSTED_BUILD: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/fleet-roots"
-          nix develop --profile "$RUNNER_TEMP/fleet-roots/lean" --no-write-lock-file --command \
-            bash .ifrl-ci/ci/bazel-lean.sh --build_python_zip=false //:all //Wruh:all //tests:lean_fault_edge_parity_test
+          test -x "$WRUH_APACHE_HTTPD"
+          nix develop --no-write-lock-file --command env WRUH_APACHE_HTTPD="$WRUH_APACHE_HTTPD" \
+            python3 -m pytest -q \
+            tests/test_binary_cfg_sigtrap.py::SigtrapAdapterTest::test_apache_start_hlt_keeps_sigtrap_provenance_and_gp_fault
+      - &complete
+        name: Confirm the Nix checks completed
+        id: complete
+        run: echo "verified=true" >> "$GITHUB_OUTPUT"
+
+  fleet-cache:
+    if: ${{ github.repository == 'heartpunk/wruh' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ATTIC_CI_ENABLED == 'true' }}
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      verified: ${{ steps.complete.outputs.verified }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *check-ayxg
+      - *install-nix
+      - *public-cache
+      - *attic-read
+      - *github-https
+      - *shell
+      - *syntax
+      - *apache
+      - *sigtrap
+      - *complete
       - name: Publish Nix closures
         if: github.repository == 'heartpunk/wruh' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ATTIC_CI_ENABLED == 'true'
         uses: heartpunk/ifrl/.github/actions/fleet-cache-publish@0dbf02f40af9651f339b0f862fbfb8807d810943
         with:
           roots-directory: ${{ runner.temp }}/fleet-roots
           attic-token: ${{ secrets.ATTIC_PUSH_TOKEN }}
-          cachix-name: wruh
-          cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}

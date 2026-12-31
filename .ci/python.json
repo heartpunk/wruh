@@ -1,5 +1,6 @@
 {
   "sources": ["extractor"],
+  "lint_sources": ["extractor", "tests", "tools"],
   "pythonpath": ["."],
   "tests": [["-m", "pytest", "tests"]]
 }

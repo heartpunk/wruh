@@ -6,6 +6,16 @@ exports_files([
     "pytest.ini",
 ])
 
+filegroup(
+    name = "python_ci_inputs",
+    srcs = [
+        ".ci/python-coverage.sh",
+        ".github/workflows/baselines.yml",
+        "flake.nix",
+    ],
+    visibility = ["//tests:__pkg__"],
+)
+
 lean_module(
     name = "Wruh",
     package_name = "wruh",
