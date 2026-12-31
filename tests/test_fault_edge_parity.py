@@ -1,17 +1,17 @@
 """Compare HLT fault edges in the declaration context shared by both encodings."""
 
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
-
-from extractor.elf_fixture import elf_fixture
+from pathlib import Path
 
 from ayxg.codec import loads
 from ayxg.expr import Declaration, TermSort, TypedExpr
 from ayxg.substitution import substitute_exprs
+
+from extractor.elf_fixture import elf_fixture
 from extractor.fresh import FreshFunction
 
 
@@ -69,3 +69,11 @@ class FaultEdgeParity(unittest.TestCase):
             self.check_hlt([str(executable)], WRUH_AYXG_SOURCE=ayxg_source)
         else:
             self.check_hlt([os.environ["WRUH_LEAN_EXE"]])
+
+
+if __name__ == "__main__":
+    # //tests:lean_fault_edge_parity_test must execute the Lean comparison.
+    # The hermetic Python suite runs the other cases independently.
+    if not (os.environ.get("WRUH_LEAN_RLOCATION") or os.environ.get("WRUH_LEAN_EXE")):
+        raise SystemExit("Missing Bazel or local Lean extractor")
+    unittest.main(defaultTest="FaultEdgeParity.test_lean_hlt")

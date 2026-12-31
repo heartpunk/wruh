@@ -8,7 +8,7 @@ bazel_dep(name = "rules_python", version = "2.5.1")
 bazel_dep(name = "ifrl", version = "0.1.0")
 git_override(
     module_name = "ifrl",
-    commit = "6bf398e37aa0c082fe7a981fe1a1419564ef4c15",
+    commit = "5f67049576962b25e664515a1b1db4b8dc6eeb24",
     remote = "https://github.com/heartpunk/ifrl.git",
 )
 
@@ -60,3 +60,7 @@ git_override(
     commit = "ff66170213f131cc21fbe5eb5727c2831688ce7e",
     remote = "https://github.com/heartpunk/ayxg.git",
 )
+
+coverage_runtime = use_repo_rule("@ifrl//bazel/python:coverage.bzl", "coverage_runtime")
+
+coverage_runtime(name = "ci_coverage_runtime")

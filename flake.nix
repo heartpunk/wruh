@@ -47,8 +47,10 @@
             ifrl.packages.${system}.angr-python
             pkgs.git
             pkgs.jdk21_headless
+            (import (ifrl.outPath + "/nix/bazel-ci.nix") { inherit pkgs; })
             (if pkgs.stdenv.isLinux then pkgs.bazel_9 else pkgs.bazelisk)
           ];
+          IFRL_CI_ROOT = ifrl.outPath;
           IFRL_ANGR_ENVIRONMENT = "${ifrl.packages.${system}.angr-python}";
           GHOT_NIX_ANGR_ROOT = "${ifrl.packages.${system}.angr-python}";
           WRUH_AYXG_SOURCE = "${ayxg.outPath}";
